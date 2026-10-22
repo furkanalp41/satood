@@ -45,9 +45,9 @@ gantt
 | T00 | **Repo, Docker Trick imajı, Makefile, CI**<br/><sub>satood/trick:25.1.1 imajı (headless), make image/shell/sim/test-*, GitHub Actions (C++ model testleri + ruff + pytest).</sub> | Furkan | 🟠 | 2 | — | ✅ |
 | T01 | **Telemetri sözlüğü channels.yaml v0 + codegen**<br/><sub>~50 kanal (ad, birim, alt sistem, hız, nominal aralık, sigma_ref, kind). gen_channels.py -> C++ header + Python şema. Büşra onaylar.</sub> | Furkan | 🟠 | 2 | — | ▶ başladı |
 | T02 | **Model arayüz sözleşmesi + job sıralaması**<br/><sub>init()/step(dt)/ölçüm yapıları, birim kuralları, S_define iskeleti ve P10..P80 fazları (ARCHITECTURE §4.2).</sub> | Furkan | 🟢 | 1 | T01 | ⏳ |
-| T03 | **Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu**<br/><sub>Uydu telemetrisi AD (Hundman 2018, ESA-ADB 2024, OPS-SAT), TS-AD değerlendirme eleştirileri (Kim 2022, Wu&Keogh 2021, Garg 2021), AE/Transformer AD (Malhotra 2016, TranAD), OOD (Hendrycks 2017). paper/refs.bib.</sub> | Büşra | 🟠 | 5 | — | ⏳ |
 | T04 | **Trick eğitimi (SIM_cannon tutorial) — ikimiz**<br/><sub>Docker imajında Trick tutorial'ının ilk bölümleri: S_define, input.py, DR. Hedef: ikimiz de job/DR mantığını biliyoruz.</sub> | Furkan + Büşra | 🟢 | 2 | T00 | ⏳ |
-| T05 | **Mock telemetri üreteci + veri yükleyici iskeleti**<br/><sub>satood.mock: şemaya uyan sinüs+gürültü+yörünge periyodu telemetri ve basit enjekte arızalar; ML hattı simülatörü beklemeden başlar.</sub> | Furkan | 🟢 | 2 | T01 | ▶ başladı |
+| T03 | **Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu**<br/><sub>Uydu telemetrisi AD (Hundman 2018, ESA-ADB 2024, OPS-SAT), TS-AD değerlendirme eleştirileri (Kim 2022, Wu&Keogh 2021, Garg 2021), AE/Transformer AD (Malhotra 2016, TranAD), OOD (Hendrycks 2017). paper/refs.bib.</sub> | Büşra | 🟠 | 5 | — | ⏳ |
+| T05 | **Mock telemetri üreteci + veri yükleyici iskeleti**<br/><sub>satood.mock: şemaya uyan sinüs+gürültü+yörünge periyodu telemetri ve basit enjekte arızalar; ML hattı simülatörü beklemeden başlar.</sub> | Furkan | 🟢 | 2 | T01 | ✅ |
 | T06 | **Bildiri iskeleti (IEEEtran) + hedef konferans listesi**<br/><sub>paper/ altında IEEEtran şablonu; SIU 2027, RAST 2027, IEEE Aerospace 2028 tarih/format kontrolü.</sub> | Büşra | 🟢 | 1 | — | ⏳ |
 
 ## F1 — Bağlaşık simülatör

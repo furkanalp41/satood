@@ -33,3 +33,5 @@ results/
 .idea/
 *.swp
 sim/DP_Product/
+# Claude Code kişisel ayarları
+.claude/settings.local.json

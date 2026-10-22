@@ -3,6 +3,7 @@
 
     python3 scripts/gh_bootstrap.py --repo furkanalp41/satood            # kuru çalıştırma (ne yapılacağını yazar)
     python3 scripts/gh_bootstrap.py --repo furkanalp41/satood --apply    # uygula
+    python3 scripts/gh_bootstrap.py --repo furkanalp41/satood --sync-bodies --apply  # gövde<-prompts
 
 Tekrar çalıştırmak güvenlidir: başlığı "[Txx]" ile başlayan issue varsa atlanır.
 Atama (assignee) yalnızca davet kabul edilmişse çalışır; edilmemişse issue atamasız açılır.
@@ -35,11 +36,47 @@ def gh(args: list[str], apply: bool, capture: bool = False) -> str:
     return r.stdout
 
 
+def prompt_body(task_id: str) -> str:
+    """planning/prompts/<ID>.md (frontmatter'sız) + Claude kullanım notu -> issue gövdesi."""
+    text = (ROOT / "planning/prompts" / f"{task_id}.md").read_text(encoding="utf-8")
+    if text.startswith("---"):
+        text = text.split("---", 2)[2].lstrip()
+    return "\n".join([
+        f"> 🤖 **Claude ile çalış:** repo kökünde `claude \"/basla {task_id}\"` — oturum bu talimatı "
+        f"`planning/prompts/{task_id}.md`'den yükler. Bu gövde o dosyadan senkronlanır; düzenlemeyi dosyada yapın.",
+        "",
+        text,
+    ])
+
+
+def sync_bodies(repo: str, apply: bool) -> None:
+    issues = json.loads(gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "500",
+                            "--json", "number,title,body"], True, capture=True))
+    for i in issues:
+        if not i["title"].startswith("[T"):
+            continue
+        tid = i["title"][1:].split("]")[0]
+        if not (ROOT / "planning/prompts" / f"{tid}.md").exists():
+            continue
+        body = prompt_body(tid)
+        if body.strip() == (i["body"] or "").strip():
+            continue
+        if apply:
+            gh(["issue", "edit", str(i["number"]), "-R", repo, "--body", body], True)
+            print(f"güncellendi: #{i['number']} {tid}")
+        else:
+            print(f"DRY: #{i['number']} {tid} gövdesi güncellenecek")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True)
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--sync-bodies", action="store_true", help="issue gövdelerini planning/prompts'tan güncelle")
     a = ap.parse_args()
+    if a.sync_bodies:
+        sync_bodies(a.repo, a.apply)
+        return
     plan = yaml.safe_load((ROOT / "planning/tasks.yaml").read_text(encoding="utf-8"))
     start = plan["start_date"]
     people = plan["people"]

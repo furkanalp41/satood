@@ -34,14 +34,14 @@ tasks:
   - {id: T02, phase: F0, owner: furkan, weight: light, days: 1, title: "Model arayüz sözleşmesi + job sıralaması",
      area: interface, deps: [T01],
      desc: "init()/step(dt)/ölçüm yapıları, birim kuralları, S_define iskeleti ve P10..P80 fazları (ARCHITECTURE §4.2)."}
-  - {id: T03, phase: F0, owner: busra, weight: medium, days: 5, title: "Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu",
-     area: paper,
-     desc: "Uydu telemetrisi AD (Hundman 2018, ESA-ADB 2024, OPS-SAT), TS-AD değerlendirme eleştirileri (Kim 2022, Wu&Keogh 2021, Garg 2021), AE/Transformer AD (Malhotra 2016, TranAD), OOD (Hendrycks 2017). paper/refs.bib."}
   - {id: T04, phase: F0, owner: both, weight: light, days: 2, title: "Trick eğitimi (SIM_cannon tutorial) — ikimiz",
      area: infra, deps: [T00],
      desc: "Docker imajında Trick tutorial'ının ilk bölümleri: S_define, input.py, DR. Hedef: ikimiz de job/DR mantığını biliyoruz."}
+  - {id: T03, phase: F0, owner: busra, weight: medium, days: 5, title: "Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu",
+     area: paper,
+     desc: "Uydu telemetrisi AD (Hundman 2018, ESA-ADB 2024, OPS-SAT), TS-AD değerlendirme eleştirileri (Kim 2022, Wu&Keogh 2021, Garg 2021), AE/Transformer AD (Malhotra 2016, TranAD), OOD (Hendrycks 2017). paper/refs.bib."}
   - {id: T05, phase: F0, owner: furkan, weight: light, days: 2, title: "Mock telemetri üreteci + veri yükleyici iskeleti",
-     area: ml, status: started, deps: [T01],
+     area: ml, status: done, deps: [T01],
      desc: "satood.mock: şemaya uyan sinüs+gürültü+yörünge periyodu telemetri ve basit enjekte arızalar; ML hattı simülatörü beklemeden başlar."}
   - {id: T06, phase: F0, owner: busra, weight: light, days: 1, title: "Bildiri iskeleti (IEEEtran) + hedef konferans listesi",
      area: paper,

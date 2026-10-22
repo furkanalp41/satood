@@ -36,8 +36,11 @@ Faz 0 — altyapı ve sözleşmeler. Yol haritası: [`docs/ROADMAP.md`](docs/ROA
 | [DECISIONS](docs/DECISIONS.md) | Mimari karar kaydı (ADR) |
 | [ROADMAP](docs/ROADMAP.md) · [TASKS](docs/TASKS.md) | Fazlar, kilometre taşları, görev dağılımı |
 | [CONTRIBUTING](CONTRIBUTING.md) | Git akışı, kod kuralları, model sözleşmesi |
+| [ONBOARDING](docs/ONBOARDING.md) | Repoyu çek → `make claude` → Claude oturumu görevine başlar |
 
 ## Hızlı başlangıç
+
+Yeni katılan: [`docs/ONBOARDING.md`](docs/ONBOARDING.md) — `uv sync && make claude`.
 
 ```bash
 make image        # satood/trick:25.1.1 Docker imajı (ilk sefer ~15-20 dk)

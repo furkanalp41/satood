@@ -7,3 +7,9 @@
 - Python: `uv`, `make test-py`, `make lint`. Mock veri: `make mock`.
 - Sızıntı kuralları (ARCHITECTURE §7.2) ve metrik protokolü (EVALUATION_PROTOCOL) pazarlık konusu değil.
 - Host diski dolu (~13 GB boş): büyük veri kümesi üretmeden önce yer kontrolü; `docker system prune` YAPMA (başka projelerin imajları var).
+
+## Görev akışı (Claude oturumları)
+- Oturum açılışında SessionStart hook (`scripts/claude/plan.py brief`) kullanıcıyı ve bu haftaki görevlerini verir; talimatına uy.
+- `/basla [Txx]` görevi seçer ve `planning/prompts/Txx.md`'yi yükler — görevin asıl talimatı orasıdır. `/teslim` PR açar.
+- Görev durumu = GitHub issue/PR durumu (+ `tasks.yaml` `status`). `stub` prompt'lar başlamadan önce kişiyle detaylandırılır.
+- Kişiyle Türkçe ve öğretici çalış: her önemli kararı ve fiziği/yöntemi kısaca açıkla.

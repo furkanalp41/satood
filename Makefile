@@ -2,7 +2,7 @@ IMAGE      ?= satood/trick:25.1.1
 DOCKER_RUN  = docker run --rm -it -v $(CURDIR):/work -w /work $(IMAGE)
 DOCKER_EXEC = docker run --rm -v $(CURDIR):/work -w /work/sim $(IMAGE)
 
-.PHONY: image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks mock check
+.PHONY: image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan
 
 image:            ## Trick Docker imajını derle
 	docker build -f docker/Dockerfile.trick -t $(IMAGE) .
@@ -35,6 +35,15 @@ codegen:          ## channels.yaml/faults.yaml -> üretilmiş dosyalar
 
 tasks:            ## planning/tasks.yaml -> docs/TASKS.md
 	python3 scripts/render_tasks.py
+
+prompts:          ## eksik görev prompt'larını (stub) üret
+	uv run python scripts/render_prompts.py
+
+claude:           ## Claude Code oturumunu sıradaki görevle aç
+	claude "/basla"
+
+plan:             ## bu haftaki görevlerim
+	uv run python scripts/claude/plan.py list
 
 mock:             ## data/mock sahte veri kümesi
 	uv run python -m satood.mock --out data/mock --nominal 20 --faulty 60
