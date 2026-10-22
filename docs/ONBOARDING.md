@@ -18,6 +18,7 @@ başlayacağı şekilde kuruludur.
 gh repo clone furkanalp41/satood
 cd satood
 uv sync
+gh auth refresh -h github.com -s read:packages   # hazır Trick imajını çekebilmek için (bir kerelik)
 ```
 
 ## 2. Oturumu başlat
@@ -46,8 +47,8 @@ Belirli bir görev için: `claude "/basla T15"`. Otomatik başlatmayı istemedi�
 | 3 | **T06** Bildiri iskeleti | `paper/main.tex` (IEEEtran), `docs/notes/VENUES.md` |
 | ↔ | **T01** inceleme | Furkan'ın "kanal sözlüğünü dondur" PR'ını incele — EPS/ısıl/faydalı yük kanalları senin modellerinin çıktısı |
 
-Not: T04'te Docker imajı derlemesi 15–30 dk sürer; Claude onu arka planda başlatıp bu sırada kavramları anlatır.
-RAM 16 GB'tan azsa `MAKE_JOBS=2` ile derlenir (prompt'ta yazıyor).
+Not: T04'te Trick imajı `make pull` ile GHCR'den çekilir (`ghcr.io/furkanalp41/satood-trick:25.1.1`, ~2.3 GB);
+çekilemezse kaynaktan derlenir (15–30 dk, RAM <16 GB ise `MAKE_JOBS=2`).
 
 Hafta 3'ten itibaren: **T15 EPS**, **T16 Isıl**, **T17 Faydalı yük** (prompt'ları hazır) — T02 arayüz PR'ı birleşince başlar.
 

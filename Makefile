@@ -1,10 +1,20 @@
 IMAGE      ?= satood/trick:25.1.1
+GHCR_IMAGE ?= ghcr.io/furkanalp41/satood-trick:25.1.1
 DOCKER_RUN  = docker run --rm -it -v $(CURDIR):/work -w /work $(IMAGE)
 DOCKER_EXEC = docker run --rm -v $(CURDIR):/work -w /work/sim $(IMAGE)
 
-.PHONY: image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan
+.PHONY: pull push-image image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan
 
-image:            ## Trick Docker imajını derle
+pull:             ## Hazır Trick imajını GHCR'den çek (derlemeye gerek yok; gh'de read:packages yetkisi gerekir)
+	gh auth token | docker login ghcr.io -u "$$(gh api user --jq .login)" --password-stdin
+	docker pull $(GHCR_IMAGE)
+	docker tag $(GHCR_IMAGE) $(IMAGE)
+
+push-image:       ## (bakımcı) yerel imajı GHCR'ye yükle; write:packages gerekir
+	docker tag $(IMAGE) $(GHCR_IMAGE)
+	docker push $(GHCR_IMAGE)
+
+image:            ## Trick Docker imajını kaynaktan derle (pull çalışmazsa)
 	docker build -f docker/Dockerfile.trick -t $(IMAGE) .
 
 shell:            ## Trick imajında etkileşimli kabuk

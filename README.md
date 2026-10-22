@@ -43,7 +43,7 @@ Faz 0 — altyapı ve sözleşmeler. Yol haritası: [`docs/ROADMAP.md`](docs/ROA
 Yeni katılan: [`docs/ONBOARDING.md`](docs/ONBOARDING.md) — `uv sync && make claude`.
 
 ```bash
-make image        # satood/trick:25.1.1 Docker imajı (ilk sefer ~15-20 dk)
+make pull         # hazır Trick imajı (GHCR) — ya da: make image (kaynaktan, ~15-20 dk)
 make test-cpp     # C++ model testleri (Trick gerekmez, host'ta)
 make test-py      # Python testleri (uv)
 make sim          # Docker içinde Trick simülasyonunu derle
