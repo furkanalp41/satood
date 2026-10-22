@@ -20,7 +20,7 @@ kullanmadan önce tam metin okunmalı.
 
 **En önemli 5 kaynak** (★, bildirinin konumlandırmasını taşıyanlar): ruff2020deep, ruszczak2025opssat,
 hundman2018detecting, kim2022towards, garg2022evaluation. Bunlarda `Büşra notu:` satırı Büşra'nın kendi
-yorumu için ayrıldı.
+yorumudur.
 
 ---
 
@@ -33,7 +33,7 @@ yorumu için ayrıldı.
 - Genelleme/OOD: Görülmemiş arıza türüne genelleme deneyi yok (yöntem zaten arıza etiketiyle eğitilmiyor).
 - SatOOD için önemi: Kanonik baz çizgi (Telemanom); tahmin/yeniden kurma hatası + eşik yaklaşımının atası; SMAP/MSL'nin kaynağı.
 - Kaynak: arXiv 1802.04431 tam metin.
-- Büşra notu: _(Büşra'nın kendi cümlesiyle eklenecek)_
+- Büşra notu: Gerçek uydu verisi gerçek koşulları yansıtır ancak arıza örnekleri az ve kontrol edilmesi zordur; simülatör verisi ise farklı arıza türlerini ve şiddetlerini kontrollü biçimde üretmeyi sağlar ancak gerçek dünyayı tam yansıtmayabilir.
 
 ### [kotowski2024european] ESA Anomaly Detection Benchmark — ESA-ADB (2024, arXiv)
 - Problem / veri: Gerçek çok değişkenli uydu telemetrisi için anlaşılır benchmark eksikliği. Üç ESA görevinden gerçek telemetri (ikisi ESA-ADB'de); etiketler: anomali, "rare nominal event", iletişim boşluğu; anomaliler Blázquez-García taksonomisiyle tiplendirilmiş.
@@ -50,7 +50,7 @@ yorumu için ayrıldı.
 - Genelleme/OOD: Ele alınmıyor; tek sabit bölme. Bu bölmede en iyi skorlar denetimli yöntemlerde (FCNN F1 = 0.946).
 - SatOOD için önemi: "Denetimli > denetimsiz" bulgusunun **dağılım-içi** bir bölmede elde edildiğinin güncel örneği; SatOOD'un sorduğu aile-dışı soruyu açık bırakır.
 - Kaynak: arXiv 2407.04730v1 tam metin.
-- Büşra notu: _(Büşra'nın kendi cümlesiyle eklenecek)_
+- Büşra notu: Tam olarak güvenmezdim; çünkü model testte yalnızca eğitimde gördüğü arıza türlerinde başarılı olmuş, daha önce karşılaşmadığı arızaları tespit edebileceği henüz kanıtlanmamıştır.
 
 ## B. Zaman serisi AD değerlendirme eleştirileri
 
@@ -61,7 +61,7 @@ yorumu için ayrıldı.
 - Genelleme/OOD: Ele alınmıyor (abstract).
 - SatOOD için önemi: Protokolümüzdeki "point-adjust kullanılmaz" kuralının birincil gerekçesi; rastgele/eğitilmemiş baz çizgi raporlamanın gerekçesi.
 - Kaynak: Crossref abstract + arXiv 2109.05257 kaydı.
-- Büşra notu: _(Büşra'nın kendi cümlesiyle eklenecek)_
+- Büşra notu: Evet, point-adjust’a benziyor; model arızanın yalnızca bir anını yakaladığı hâlde tüm arıza süresince başarılı sayılması, gerçek performansını olduğundan yüksek gösterir.
 
 ### [wu2021current] Mevcut TSAD benchmark'ları kusurlu (2021, IEEE TKDE, erken erişim)
 - Problem / veri: Yahoo, Numenta, NASA gibi popüler benchmark'ların güvenilirliği; örneklerin çoğunda dört kusurdan en az biri olduğu iddiası.
@@ -78,7 +78,7 @@ yorumu için ayrıldı.
 - Genelleme/OOD: Belirlenemedi (abstract).
 - SatOOD için önemi: Ana metriğimiz composite F1'in birincil kaynağı. Kanal bazlı basit bir AE'nin güçlü çıkması AE baz çizgimiz için referans. (Fc1 tanımı — olay-recall ve nokta-precision'ın harmonik ortalaması — metin §4'ten bildiri öncesi teyit edilmeli.)
 - Kaynak: Crossref abstract + arXiv 2109.11428 kaydı.
-- Büşra notu: _(Büşra'nın kendi cümlesiyle eklenecek)_
+- Büşra notu: İkisi de önemli; çünkü yangınları kaçırmamak kadar yanlış alarmları azaltmak da önemlidir ve Composite F1, modelin hem arızaları yakalamasını hem de gereksiz alarm vermemesini birlikte değerlendirir.
 
 ### [paparrizos2022tsbuad] TSB-UAD tek değişkenli TSAD benchmark paketi (2022, PVLDB)
 - Problem / veri: Kapsamlı benchmark yokluğu; özel ya da yanlı sentetik veri ve az sayıda veri kümesi "ilerleme yanılsaması" yaratıyor. 13 766 seri (18 mevcut kümeden 1980; 126 sınıflandırma kümesinden 958; dönüşümle anomali eklenmiş 10 828).
@@ -197,7 +197,7 @@ yorumu için ayrıldı.
 - Genelleme/OOD: **Açıkça ele alınıyor.** Senaryo (i): etiketli anomaliler dokuz anomali sınıfından yalnız birinden (k_l = 1); testte dokuzu da var (sekizi hiç görülmemiş). Yazarlara göre denetimli ikili sınıflandırıcı az etiketle bu yeni anomalilere karşı kırılgan. Senaryo (iii): etiketli anomali sınıfı sayısı arttıkça denetimli model açığı kapatıyor.
 - SatOOD için önemi: Merkezî araştırma sorumuzun doğrudan öncülü; kurgusu LOFO'ya benziyor ama **görüntü** verisinde, zaman serisi / bağlaşık fiziksel sistem değil.
 - Kaynak: arXiv 1906.02694 tam metin.
-- Büşra notu: _(Büşra'nın kendi cümlesiyle eklenecek)_
+- Büşra notu: Bizim modelimiz 12 arıza ailesinden 11’ini gördüğü için görülmemiş arızalara daha iyi genelleme yapabilir; ancak bu durum, özellikle farklı alt sistemleri etkileyen arızalarda başarısını garanti etmez.
 
 ## F. Uzay FDIR + sentetik/simülasyon veri
 
