@@ -4,6 +4,8 @@
 FROM ubuntu:24.04
 
 ARG TRICK_VERSION=25.1.1
+# ICG (clang/LLVM) derlemesi iş başına ~2 GB RAM ister; 16 GB makinede -j12 OOM ile düşer
+ARG MAKE_JOBS=4
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHON_VERSION=3 \
     TRICK_HOME=/opt/trick \
@@ -19,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN git clone --depth 1 --branch ${TRICK_VERSION} https://github.com/nasa/trick ${TRICK_HOME} \
     && cd ${TRICK_HOME} \
     && ./configure --disable-java --without-x \
-    && make -j"$(nproc)" \
+    && make -j"${MAKE_JOBS}" \
     && rm -rf ${TRICK_HOME}/.git ${TRICK_HOME}/trick_sims ${TRICK_HOME}/docs
 
 # Python araç zinciri (ML tarafı ayrıca host'ta da çalışabilir)
