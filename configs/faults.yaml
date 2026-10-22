@@ -1,0 +1,32 @@
+# Arıza aileleri — docs/FAULT_MODEL.md'nin makine-okunur hâli.
+# code sırası = FaultFamily enum değeri (0 = NONE ayrılmış). Ekleme yalnız SONA.
+version: 0
+families:
+  - {code: 1,  name: bias,                layer: sensor,    profile: step,         severity: [1.0, 8.0],   unit: sigma}
+  - {code: 2,  name: drift,               layer: sensor,    profile: ramp,         severity: [0.5, 4.0],   unit: sigma_per_600s}
+  - {code: 3,  name: stuck,               layer: sensor,    profile: freeze,       duration_s: [300, 3000]}
+  - {code: 4,  name: noise,               layer: sensor,    profile: additive,     severity: [1.0, 6.0],   unit: sigma}
+  - {code: 5,  name: scale,               layer: sensor,    profile: gain,         severity: [0.05, 0.40], unit: fraction, signed: true}
+  - {code: 6,  name: intermittent,        layer: sensor,    profile: stochastic,   severity: [5.0, 20.0],  unit: sigma, p: [0.005, 0.05]}
+  - {code: 7,  name: solar_degradation,   layer: component, profile: [step, ramp], severity: [0.10, 0.60], unit: fraction,
+     targets: [panel_px, panel_py, panel_my, panel_dep]}
+  - {code: 8,  name: battery_fade,        layer: component, profile: step,         severity: [0.10, 0.40], unit: fraction, targets: [battery]}
+  - {code: 9,  name: rw_friction,         layer: component, profile: [step, ramp], severity: [2.0, 10.0],  unit: multiplier,
+     targets: [rw1, rw2, rw3]}
+  - {code: 10, name: heater_stuck_on,     layer: component, profile: step,         duration_s: [1800, 8000], targets: [batt_heater]}
+  - {code: 11, name: payload_latchup,     layer: component, profile: step,         severity: [0.3, 1.5],   unit: A, targets: [payload]}
+  - {code: 12, name: coating_degradation, layer: component, profile: ramp,         severity: [0.10, 0.50], unit: fraction,
+     targets: [face_px, face_mx, face_py, face_my, face_pz, face_mz]}
+
+# Sensör aileleri için hedef grupları (kanal adları channels.yaml'dan; kind=sensor olmalı)
+sensor_target_groups:
+  adcs_sensors:    [adcs.gyro_x, adcs.gyro_y, adcs.gyro_z, adcs.mag_x, adcs.mag_y, adcs.mag_z,
+                    adcs.sun_x, adcs.sun_y, adcs.sun_z, adcs.rw1_speed, adcs.rw2_speed, adcs.rw3_speed]
+  eps_sensors:     [eps.sa_px_current, eps.sa_py_current, eps.sa_my_current, eps.sa_dep_current,
+                    eps.bus_voltage, eps.batt_voltage, eps.batt_current, eps.load_current]
+  thermal_sensors: [th.t_px, th.t_mx, th.t_py, th.t_my, th.t_pz, th.t_mz, th.t_batt, th.t_obc, th.t_payload, th.t_rw]
+
+timing:
+  warmup_s: 600
+  onset_s: [1200, -3000]     # negatif = koşu sonundan geriye
+  run_duration_s: 11400      # ~2 yörünge @ 500 km

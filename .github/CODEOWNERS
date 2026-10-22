@@ -1,0 +1,10 @@
+# Her PR'ı diğer kişi inceler; varsayılan ikimiz.
+*                         @furkanalp41 @Busramangaoglu
+/sim/models/eps/          @furkanalp41
+/sim/models/thermal/      @furkanalp41
+/sim/models/payload/      @furkanalp41
+/sim/models/adcs/         @Busramangaoglu
+/sim/models/environment/  @Busramangaoglu
+/sim/models/faults/       @Busramangaoglu
+/python/satood/metrics/   @furkanalp41
+/configs/                 @furkanalp41 @Busramangaoglu

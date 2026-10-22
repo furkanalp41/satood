@@ -1,0 +1,25 @@
+# OOD bölme protokolleri — docs/FAULT_MODEL.md §3. Çözümleyici: satood.data.splits (T32)
+version: 0
+run_fractions: {train: 0.6, val: 0.2, test: 0.2}   # koşu seviyesinde, tohumlu
+nominal_test_runs_per_split: 50
+
+protocols:
+  E1_in_distribution:
+    seen_families: all
+  E2_lofo:
+    leave_one_out: [bias, drift, stuck, noise, scale, intermittent,
+                    solar_degradation, battery_fade, rw_friction, heater_stuck_on, payload_latchup, coating_degradation]
+  E2b_group_out:
+    repeats: 3            # her tekrarda S ve C ailelerinin yarısı rastgele (tohumlu) dışarıda
+    holdout_fraction: 0.5
+  E3_severity:
+    train_quantiles: [0.25, 0.75]
+    test_quantiles: [[0.0, 0.10], [0.90, 1.0]]
+  E4_target_transfer:
+    pairs:
+      - {train: adcs_sensors, test: eps_sensors}
+      - {train: eps_sensors,  test: thermal_sensors}
+      - {train: thermal_sensors, test: adcs_sensors}
+  E5_operational_shift:
+    train: {beta_deg: [0, 30],  schedule: standard}
+    test:  {beta_deg: [50, 70], schedule: dense}

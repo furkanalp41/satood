@@ -1,0 +1,27 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+
+jobs:
+  cpp-models:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev cmake g++
+      - run: cmake -S tests/cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/cpp -j
+      - run: ctest --test-dir build/cpp --output-on-failure
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+      - name: generated files up to date
+        run: |
+          uv run python scripts/gen_channels.py --check
+          uv run python scripts/render_tasks.py && git diff --exit-code docs/TASKS.md

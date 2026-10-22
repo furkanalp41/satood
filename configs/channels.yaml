@@ -1,0 +1,73 @@
+# SatOOD telemetri sözlüğü — TEK DOĞRULUK KAYNAĞI (ADR-002)
+# Değiştirdikten sonra: make codegen  (C++ enum/meta, Python şema, Trick DR dosyası üretilir)
+#
+# kind:   sensor (arıza hedefi olabilir) | state (FSW türetilmiş) | cmd (komut) | flag (ayrık)
+# range:  beklenen nominal aralık (mock üretimi + akıl sağlığı testi için; limit baz çizgisi BUNU KULLANMAZ)
+# sigma_ref: şiddet normalizasyon ölçeği (ADR-005). v0 değerleri tahmindir; T30'da nominal veriden yeniden hesaplanır.
+# Sıra = ChannelId değeri. Ekleme yalnız SONA yapılır (veri kümesi geriye uyumluluğu).
+version: 0
+rate_hz: 1.0
+channels:
+  # ---------------- ADCS ----------------
+  - {name: adcs.gyro_x,       unit: rad/s,  kind: sensor, range: [-0.02, 0.02],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız X (gövde)"}
+  - {name: adcs.gyro_y,       unit: rad/s,  kind: sensor, range: [-0.02, 0.02],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Y"}
+  - {name: adcs.gyro_z,       unit: rad/s,  kind: sensor, range: [-0.02, 0.02],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Z"}
+  - {name: adcs.mag_x,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre X"}
+  - {name: adcs.mag_y,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre Y"}
+  - {name: adcs.mag_z,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre Z"}
+  - {name: adcs.sun_x,        unit: "1",    kind: sensor, range: [-1.0, 1.0],     sigma_ref: 5.0e-3, desc: "Güneş birim vektörü X (gövde)"}
+  - {name: adcs.sun_y,        unit: "1",    kind: sensor, range: [-1.0, 1.0],     sigma_ref: 5.0e-3, desc: "Güneş birim vektörü Y"}
+  - {name: adcs.sun_z,        unit: "1",    kind: sensor, range: [-1.0, 1.0],     sigma_ref: 5.0e-3, desc: "Güneş birim vektörü Z"}
+  - {name: adcs.sun_valid,    unit: "1",    kind: flag,   range: [0, 1],          sigma_ref: 0.0,    desc: "Güneş sensörü geçerli (tutulmada 0)"}
+  - {name: adcs.rw1_speed,    unit: rad/s,  kind: sensor, range: [-630, 630],     sigma_ref: 0.5,    desc: "RW1 hızı (takometre)"}
+  - {name: adcs.rw2_speed,    unit: rad/s,  kind: sensor, range: [-630, 630],     sigma_ref: 0.5,    desc: "RW2 hızı"}
+  - {name: adcs.rw3_speed,    unit: rad/s,  kind: sensor, range: [-630, 630],     sigma_ref: 0.5,    desc: "RW3 hızı"}
+  - {name: adcs.rw1_current,  unit: A,      kind: sensor, range: [0.0, 0.4],      sigma_ref: 5.0e-3, desc: "RW1 motor akımı"}
+  - {name: adcs.rw2_current,  unit: A,      kind: sensor, range: [0.0, 0.4],      sigma_ref: 5.0e-3, desc: "RW2 motor akımı"}
+  - {name: adcs.rw3_current,  unit: A,      kind: sensor, range: [0.0, 0.4],      sigma_ref: 5.0e-3, desc: "RW3 motor akımı"}
+  - {name: adcs.mtq_x_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu X"}
+  - {name: adcs.mtq_y_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu Y"}
+  - {name: adcs.mtq_z_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu Z"}
+  - {name: adcs.att_err,      unit: rad,    kind: state,  range: [0.0, 0.05],     sigma_ref: 0.0,    desc: "Kestirilen yönelim hatası (FSW)"}
+  # ---------------- EPS ----------------
+  - {name: eps.sa_px_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli +X akımı"}
+  - {name: eps.sa_py_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli +Y akımı"}
+  - {name: eps.sa_my_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli -Y akımı"}
+  - {name: eps.sa_dep_current, unit: A,     kind: sensor, range: [0.0, 1.8],      sigma_ref: 8.0e-3, desc: "Açılır panel (+Z) akımı"}
+  - {name: eps.bus_voltage,   unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Ana bus gerilimi"}
+  - {name: eps.batt_voltage,  unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Batarya terminal gerilimi"}
+  - {name: eps.batt_current,  unit: A,      kind: sensor, range: [-2.0, 2.0],     sigma_ref: 1.0e-2, desc: "Batarya akımı (+ şarj)"}
+  - {name: eps.batt_soc_est,  unit: "1",    kind: state,  range: [0.3, 1.0],      sigma_ref: 2.0e-3, desc: "SoC tahmini (coulomb sayacı)"}
+  - {name: eps.load_current,  unit: A,      kind: sensor, range: [0.2, 2.0],      sigma_ref: 8.0e-3, desc: "Toplam yük akımı"}
+  - {name: eps.obc_current,   unit: A,      kind: sensor, range: [0.05, 0.2],     sigma_ref: 2.0e-3, desc: "OBC akımı"}
+  - {name: eps.adcs_current,  unit: A,      kind: sensor, range: [0.05, 1.0],     sigma_ref: 5.0e-3, desc: "ADCS toplam akımı"}
+  - {name: eps.heater_current, unit: A,     kind: sensor, range: [0.0, 0.6],      sigma_ref: 3.0e-3, desc: "Batarya ısıtıcı akımı"}
+  - {name: eps.payload_current, unit: A,    kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Faydalı yük akımı"}
+  - {name: eps.comms_current, unit: A,      kind: sensor, range: [0.0, 0.7],      sigma_ref: 5.0e-3, desc: "İletişim akımı"}
+  # ---------------- Isıl ----------------
+  - {name: th.t_px,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "+X yüz sıcaklığı"}
+  - {name: th.t_mx,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "-X yüz sıcaklığı"}
+  - {name: th.t_py,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "+Y yüz sıcaklığı"}
+  - {name: th.t_my,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "-Y yüz sıcaklığı"}
+  - {name: th.t_pz,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "+Z yüz sıcaklığı"}
+  - {name: th.t_mz,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "-Z yüz sıcaklığı"}
+  - {name: th.t_batt,         unit: degC,   kind: sensor, range: [0, 40],         sigma_ref: 0.1,    desc: "Batarya sıcaklığı"}
+  - {name: th.t_obc,          unit: degC,   kind: sensor, range: [0, 50],         sigma_ref: 0.1,    desc: "OBC sıcaklığı"}
+  - {name: th.t_payload,      unit: degC,   kind: sensor, range: [-10, 45],       sigma_ref: 0.1,    desc: "Faydalı yük gövde sıcaklığı"}
+  - {name: th.t_rw,           unit: degC,   kind: sensor, range: [0, 50],         sigma_ref: 0.1,    desc: "RW grubu sıcaklığı"}
+  - {name: th.heater_on,      unit: "1",    kind: flag,   range: [0, 1],          sigma_ref: 0.0,    desc: "Batarya ısıtıcısı durumu"}
+  # ---------------- Faydalı yük ----------------
+  - {name: pl.state,          unit: "1",    kind: flag,   range: [0, 2],          sigma_ref: 0.0,    desc: "0=kapalı 1=bekleme 2=görüntüleme"}
+  - {name: pl.detector_temp,  unit: degC,   kind: sensor, range: [-10, 40],       sigma_ref: 0.1,    desc: "Dedektör sıcaklığı"}
+  - {name: pl.buffer_fill,    unit: "1",    kind: state,  range: [0.0, 1.0],      sigma_ref: 0.0,    desc: "Veri tamponu doluluğu"}
+  # ---------------- FSW / iletişim ----------------
+  - {name: fsw.mode,          unit: "1",    kind: flag,   range: [0, 2],          sigma_ref: 0.0,    desc: "0=NOMINAL_SUN 1=IMAGING 2=SAFE"}
+  - {name: com.tx_on,         unit: "1",    kind: flag,   range: [0, 1],          sigma_ref: 0.0,    desc: "Verici aktif (yer istasyonu geçişi)"}
+
+# Etiket sütunları (model girdisi DEĞİL — ARCHITECTURE §7.2 kural 4)
+labels:
+  - {name: fault_active,   dtype: int8}
+  - {name: fault_id,       dtype: int16}
+  - {name: fault_family,   dtype: int16}
+  - {name: fault_target,   dtype: int16}
+  - {name: fault_severity, dtype: float32}

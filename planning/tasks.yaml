@@ -1,0 +1,163 @@
+# Görev planının TEK doğruluk kaynağı.
+#   python3 scripts/render_tasks.py          -> docs/TASKS.md
+#   python3 scripts/gh_bootstrap.py --apply  -> GitHub milestone + label + issue
+# weight: heavy (🔴) | medium (🟠) | light (🟢);  days: tahmini kişi-gün
+start_date: 2026-10-26        # Hafta 1 pazartesi
+people:
+  furkan: {github: furkanalp41, name: Furkan}
+  busra:  {github: Busramangaoglu, name: Büşra}
+
+phases:
+  - {id: F0, title: "Altyapı ve sözleşmeler", weeks: [1, 2],  milestone: "M0 Altyapı hazır",
+     exit: "Docker imajında hello-sim koşar; CI yeşil; channels.yaml v0 ve arayüzler iki kişi tarafından onaylı; mock veri ile ML iskeleti çalışır"}
+  - {id: F1, title: "Bağlaşık simülatör", weeks: [3, 9], milestone: "M1 Simülatör v1",
+     exit: "Tüm alt sistemler bağlaşık koşar; SIM-01..13 testleri yeşil; 2-yörünge nominal koşu ≥200× gerçek zaman"}
+  - {id: F2, title: "Hata enjeksiyon çerçevesi", weeks: [8, 11], milestone: "M2 Hata enjeksiyonu",
+     exit: "12 aile uygulanır; FI-01..07 testleri yeşil; kampanya koşucusu resume ile çalışır"}
+  - {id: F3, title: "Veri kümesi v1.0", weeks: [11, 12], milestone: "M3 Veri kümesi v1.0",
+     exit: "small + full üretildi; manifest/hash; dataset card; EDA defteri; splits.yaml çözümleniyor"}
+  - {id: F4, title: "Modeller ve değerlendirme hattı", weeks: [5, 16], milestone: "M4 Modeller",
+     exit: "8 yöntem E1'de uçtan uca koşar; metrik modülü testli; sızıntı testleri yeşil"}
+  - {id: F5, title: "Deneyler ve analiz", weeks: [16, 20], milestone: "M5 Sonuçlar",
+     exit: "E1–E6 × 5 tohum tamam; istatistikler; bildiri şekil/tabloları otomatik üretiliyor"}
+  - {id: F6, title: "Bildiri ve açık kaynak sürüm", weeks: [18, 24], milestone: "M6 Bildiri + v1.0",
+     exit: "Bildiri gönderildi; repo public; v1.0 etiketi; Zenodo DOI"}
+
+tasks:
+  # ---------------- F0 ----------------
+  - {id: T00, phase: F0, owner: furkan, weight: medium, days: 2, title: "Repo, Docker Trick imajı, Makefile, CI",
+     area: infra, status: started,
+     desc: "satood/trick:25.1.1 imajı (headless), make image/shell/sim/test-*, GitHub Actions (C++ model testleri + ruff + pytest)."}
+  - {id: T01, phase: F0, owner: furkan, weight: medium, days: 2, title: "Telemetri sözlüğü channels.yaml v0 + codegen",
+     area: interface, status: started, deps: [],
+     desc: "~50 kanal (ad, birim, alt sistem, hız, nominal aralık, sigma_ref, kind). gen_channels.py -> C++ header + Python şema. Büşra onaylar."}
+  - {id: T02, phase: F0, owner: furkan, weight: light, days: 1, title: "Model arayüz sözleşmesi + job sıralaması",
+     area: interface, deps: [T01],
+     desc: "init()/step(dt)/ölçüm yapıları, birim kuralları, S_define iskeleti ve P10..P80 fazları (ARCHITECTURE §4.2)."}
+  - {id: T03, phase: F0, owner: busra, weight: medium, days: 5, title: "Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu",
+     area: paper,
+     desc: "Uydu telemetrisi AD (Hundman 2018, ESA-ADB 2024, OPS-SAT), TS-AD değerlendirme eleştirileri (Kim 2022, Wu&Keogh 2021, Garg 2021), AE/Transformer AD (Malhotra 2016, TranAD), OOD (Hendrycks 2017). paper/refs.bib."}
+  - {id: T04, phase: F0, owner: both, weight: light, days: 2, title: "Trick eğitimi (SIM_cannon tutorial) — ikimiz",
+     area: infra, deps: [T00],
+     desc: "Docker imajında Trick tutorial'ının ilk bölümleri: S_define, input.py, DR. Hedef: ikimiz de job/DR mantığını biliyoruz."}
+  - {id: T05, phase: F0, owner: furkan, weight: light, days: 2, title: "Mock telemetri üreteci + veri yükleyici iskeleti",
+     area: ml, status: started, deps: [T01],
+     desc: "satood.mock: şemaya uyan sinüs+gürültü+yörünge periyodu telemetri ve basit enjekte arızalar; ML hattı simülatörü beklemeden başlar."}
+  - {id: T06, phase: F0, owner: busra, weight: light, days: 1, title: "Bildiri iskeleti (IEEEtran) + hedef konferans listesi",
+     area: paper,
+     desc: "paper/ altında IEEEtran şablonu; SIU 2027, RAST 2027, IEEE Aerospace 2028 tarih/format kontrolü."}
+
+  # ---------------- F1 ----------------
+  - {id: T10, phase: F1, owner: furkan, weight: medium, days: 3, title: "Ortak matematik: Vec3/Mat3/Quat, RK4, RNG akışları",
+     area: sim, status: started, deps: [T02],
+     desc: "common/; SplitMix64 kökünden alt sistem başına mt19937_64; GoogleTest."}
+  - {id: T11, phase: F1, owner: furkan, weight: heavy, days: 5, title: "Yörünge + çevre (J2, güneş, tutulma, dipol B)",
+     area: sim, deps: [T10],
+     desc: "SIM-02/03 testleri: periyot ve tutulma süresi analitik karşılaştırma."}
+  - {id: T12, phase: F1, owner: furkan, weight: heavy, days: 6, title: "ADCS dinamiği: rijit cisim + RW + MTQ + gravity gradient",
+     area: sim, deps: [T10, T11],
+     desc: "Açısal momentum korunumu testi (tork yok), RW doygunluğu, sürtünme kancası."}
+  - {id: T13, phase: F1, owner: furkan, weight: medium, days: 3, title: "ADCS sensörleri: gyro, mag, güneş, RW tako",
+     area: sim, deps: [T12],
+     desc: "Gürültü modelleri (ARW, bias RW), geçerlilik bayrakları; Measurements yapısı."}
+  - {id: T14, phase: F1, owner: furkan, weight: heavy, days: 7, title: "ADCS FSW: kestirim (gyro+TRIAD) + PD/B-dot + momentum boşaltma",
+     area: sim, deps: [T13],
+     desc: "SIM-04: 600 s içinde <1° hata. MEKF esnek hedef (SIM-15)."}
+  - {id: T15, phase: F1, owner: busra, weight: medium, days: 6, title: "EPS: paneller, Li-ion ECM, bus, yükler, coulomb sayacı",
+     area: sim, deps: [T10],
+     desc: "SIM-06/07: enerji dengesi testi. Arıza kancaları: panel degradasyon, kapasite fade, R_int. Furkan inceler."}
+  - {id: T16, phase: F1, owner: busra, weight: medium, days: 5, title: "Isıl düğüm modeli (10 düğüm) + termostatlı ısıtıcı",
+     area: sim, deps: [T10],
+     desc: "SIM-08; kararlı-hal analitik karşılaştırma (tek düğüm radyatör); ısıtıcı-takılı ve kaplama kancaları."}
+  - {id: T17, phase: F1, owner: busra, weight: light, days: 3, title: "Faydalı yük: takvim, güç/ısı, veri tamponu, downlink",
+     area: sim, deps: [T10],
+     desc: "SIM-09; latch-up kancası."}
+  - {id: T18, phase: F1, owner: furkan, weight: medium, days: 3, title: "FSW mod yöneticisi (NOMINAL_SUN/IMAGING/SAFE)",
+     area: sim, deps: [T14, T15, T17],
+     desc: "SIM-10; histerezisli geçişler; onboard kaba limit kontrolü."}
+  - {id: T19, phase: F1, owner: furkan, weight: heavy, days: 5, title: "Bağlaşım entegrasyonu: S_define, job fazları, DR, TelemetryBus",
+     area: sim, deps: [T11, T14, T15, T16, T17, T18],
+     desc: "Tüm sim object'ler; 1 Hz DRAscii; determinism testi (SIM-13); performans (SIM-14)."}
+  - {id: T1A, phase: F1, owner: busra, weight: medium, days: 4, title: "Simülatör V&V: bağlaşım testleri + fiziksel akıl sağlığı defteri",
+     area: sim, deps: [T19],
+     desc: "SIM-11: ARCHITECTURE §4.4 matrisindeki her satır için test; nominal koşu grafik defteri. (Başkasının kodunu test etmek = çapraz kontrol.)"}
+
+  # ---------------- F2 ----------------
+  - {id: T20, phase: F2, owner: furkan, weight: heavy, days: 5, title: "FaultInjector çekirdeği + 6 sensör ailesi + etiket akışı",
+     area: faults, deps: [T19],
+     desc: "FI-01/03/04/05/07; FaultSpec dizisi input.py'dan; severity=0 yan etkisizlik testi."}
+  - {id: T21a, phase: F2, owner: furkan, weight: medium, days: 2, title: "Bileşen arızaları — ADCS (RW sürtünme)",
+     area: faults, deps: [T20],
+     desc: "C3; beklenen bağlaşım imzası testi."}
+  - {id: T21b, phase: F2, owner: busra, weight: medium, days: 4, title: "Bileşen arızaları — EPS/ısıl/faydalı yük (C1,C2,C4,C5,C6)",
+     area: faults, deps: [T20],
+     desc: "Model kancalarının FaultInjector'a bağlanması + imza testleri."}
+  - {id: T22, phase: F2, owner: furkan, weight: heavy, days: 5, title: "Kampanya üreteci + paralel/resume koşucu",
+     area: faults, deps: [T20],
+     desc: "DS-01/02; campaign/*.yaml -> params.json; N süreç; atomik rename; ilerleme/log."}
+  - {id: T23, phase: F2, owner: busra, weight: medium, days: 3, title: "CSV→Parquet dönüştürücü + index + manifest/hash",
+     area: data, deps: [T19],
+     desc: "DS-03; şema doğrulama (schema_gen), float32+zstd."}
+
+  # ---------------- F3 ----------------
+  - {id: T30, phase: F3, owner: furkan, weight: medium, days: 3, title: "Veri kümesi v1.0 üretimi (small + full) + sigma_ref kalibrasyonu",
+     area: data, deps: [T21a, T21b, T22, T23],
+     desc: "ADR-005: nominal'den sigma_ref; ardından arızalı koşular. Disk planı (R4)."}
+  - {id: T31, phase: F3, owner: busra, weight: medium, days: 3, title: "Dataset card + EDA defteri (aile imzaları, affected_channels)",
+     area: data, deps: [T30],
+     desc: "DS-05; her aile için örnek imza grafikleri (bildiri şekli adayı)."}
+  - {id: T32, phase: F3, owner: furkan, weight: medium, days: 3, title: "OOD bölme motoru (splits.yaml → run listeleri) + sızıntı testleri",
+     area: ml, deps: [T23],
+     desc: "ML-01/02; E1–E5, LOFO katlamaları, deterministik."}
+
+  # ---------------- F4 ----------------
+  - {id: T40, phase: F4, owner: busra, weight: medium, days: 4, title: "Dataset/pencereleme/normalizasyon (sonu-hizalı)",
+     area: ml, deps: [T05],
+     desc: "ML-03; mock veriyle başla, T23 sonrası gerçek veriye geç."}
+  - {id: T41, phase: F4, owner: busra, weight: light, days: 3, title: "Klasik baz çizgiler: limit kontrolü, Isolation Forest, OC-SVM",
+     area: ml, deps: [T40],
+     desc: "ML-04; pencere öznitelikleri (ortalama, std, eğim, min/max, fark-std)."}
+  - {id: T42, phase: F4, owner: busra, weight: medium, days: 4, title: "LSTM-AE",
+     area: ml, deps: [T40],
+     desc: "ML-05; kanal-ağırlıklı MSE skoru; checkpoint."}
+  - {id: T43, phase: F4, owner: furkan, weight: heavy, days: 5, title: "Transformer-AE",
+     area: ml, deps: [T40],
+     desc: "ML-05; zaman ekseninde enkoder, darboğaz, maskeli/maskesiz varyant."}
+  - {id: T44, phase: F4, owner: busra, weight: medium, days: 5, title: "Denetimli sınıflandırıcılar: 1D-CNN, LSTM, GBDT",
+     area: ml, deps: [T40],
+     desc: "ML-06; ikili skor 1-p(nominal) + aile teşhisi; sınıf dengesizliği ağırlıkları."}
+  - {id: T45, phase: F4, owner: furkan, weight: medium, days: 3, title: "Skorlama, FAR-hedefli eşik, kalıcılık filtresi",
+     area: ml, deps: [T40],
+     desc: "ML-07; POT esnek."}
+  - {id: T46, phase: F4, owner: busra, weight: medium, days: 4, title: "Metrik modülü + birim testleri",
+     area: ml, deps: [T40],
+     desc: "EV-01; composite F1, olay P/R, AUROC/AUPRC, gecikme, FAR, Gap/RelRob. Furkan bağımsız elle-örnekle doğrular."}
+  - {id: T47, phase: F4, owner: furkan, weight: medium, days: 4, title: "Deney koşucusu + sonuç kayıt şeması + report",
+     area: ml, deps: [T32, T45, T46],
+     desc: "EV-03; YAML → results/…/metrics.json; tablo/şekil üretimi."}
+
+  # ---------------- F5 ----------------
+  - {id: T50, phase: F5, owner: busra, weight: light, days: 2, title: "E1 dağılım-içi deneyleri",
+     area: exp, deps: [T47]}
+  - {id: T51, phase: F5, owner: furkan, weight: heavy, days: 5, title: "E2/E2b aile-dışı (LOFO) — merkezî deney",
+     area: exp, deps: [T47]}
+  - {id: T52, phase: F5, owner: busra, weight: medium, days: 3, title: "E3 şiddet dışkestirimi + E4 hedef transferi",
+     area: exp, deps: [T47]}
+  - {id: T53, phase: F5, owner: furkan, weight: medium, days: 3, title: "E5 operasyonel kayma (FAR dayanıklılığı)",
+     area: exp, deps: [T47]}
+  - {id: T54, phase: F5, owner: busra, weight: medium, days: 3, title: "E6 ablasyonlar",
+     area: exp, deps: [T51]}
+  - {id: T55, phase: F5, owner: furkan, weight: medium, days: 3, title: "İstatistiksel analiz + bildiri şekilleri",
+     area: exp, deps: [T50, T51, T52, T53]}
+  - {id: T56, phase: F5, owner: busra, weight: light, days: 3, title: "(Esnek) Gerçek veri akıl sağlığı: ESA-ADB veya SMAP/MSL",
+     area: exp, deps: [T47]}
+
+  # ---------------- F6 ----------------
+  - {id: T60, phase: F6, owner: furkan, weight: medium, days: 4, title: "Bildiri: Yöntem (simülatör + hata enjeksiyonu + protokol)",
+     area: paper, deps: [T30]}
+  - {id: T61, phase: F6, owner: busra, weight: medium, days: 4, title: "Bildiri: Giriş, ilgili çalışmalar, deneyler, sonuç",
+     area: paper, deps: [T55]}
+  - {id: T62, phase: F6, owner: both, weight: light, days: 2, title: "İç hakem turu + revizyon + gönderim",
+     area: paper, deps: [T60, T61]}
+  - {id: T63, phase: F6, owner: furkan, weight: light, days: 2, title: "Açık kaynak sürüm: public repo, v1.0, Zenodo DOI",
+     area: infra, deps: [T62]}

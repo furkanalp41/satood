@@ -1,0 +1,9 @@
+# SatOOD — çalışma notları (Claude Code ve insanlar için)
+
+- Proje: Trick (C++) uydu simülatörü + hata enjeksiyonu + OOD arıza tespiti benchmark'ı. Önce `docs/ARCHITECTURE.md`.
+- İki geliştirici: @furkanalp41 (ağır: Trick/ADCS/FI/kampanya), @Busramangaoglu (EPS/ısıl/faydalı yük/ML/metrik). Görev planı `planning/tasks.yaml` (TASKS.md ondan üretilir).
+- Tek doğruluk kaynakları: `configs/channels.yaml` (→ `make codegen`), `configs/faults.yaml`, `configs/splits.yaml`, `planning/tasks.yaml`. Üretilmiş dosyaları elle düzenleme.
+- `sim/models/**` Trick başlığı include etmez (ADR-001); test: `make test-cpp` (host). Trick derleme/koşu yalnız Docker'da: `make sim`, `make run-nominal`.
+- Python: `uv`, `make test-py`, `make lint`. Mock veri: `make mock`.
+- Sızıntı kuralları (ARCHITECTURE §7.2) ve metrik protokolü (EVALUATION_PROTOCOL) pazarlık konusu değil.
+- Host diski dolu (~13 GB boş): büyük veri kümesi üretmeden önce yer kontrolü; `docker system prune` YAPMA (başka projelerin imajları var).

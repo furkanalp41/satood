@@ -1,0 +1,29 @@
+# SatOOD geliştirme ortamı: NASA Trick (headless) + C++ derleyici + Python/uv
+# Derleme:  docker build -f docker/Dockerfile.trick -t satood/trick:25.1.1 .
+# Kullanım: make shell   (repo /work altına bağlanır)
+FROM ubuntu:24.04
+
+ARG TRICK_VERSION=25.1.1
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHON_VERSION=3 \
+    TRICK_HOME=/opt/trick \
+    PATH=/opt/trick/bin:/root/.local/bin:${PATH}
+
+# Trick CI (ubuntu 24.04) bağımlılıklarının GUI'siz (java/X/motif yok) alt kümesi
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        bison flex clang llvm llvm-dev libclang-dev swig make cmake pkg-config git curl ca-certificates \
+        g++ gdb zip perl libxml2-dev zlib1g-dev libudunits2-dev \
+        libgtest-dev libgmock-dev python3-dev python3-pip python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch ${TRICK_VERSION} https://github.com/nasa/trick ${TRICK_HOME} \
+    && cd ${TRICK_HOME} \
+    && ./configure --disable-java --without-x \
+    && make -j"$(nproc)" \
+    && rm -rf ${TRICK_HOME}/.git ${TRICK_HOME}/trick_sims ${TRICK_HOME}/docs
+
+# Python araç zinciri (ML tarafı ayrıca host'ta da çalışabilir)
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+
+WORKDIR /work
+CMD ["bash"]

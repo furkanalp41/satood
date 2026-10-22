@@ -1,0 +1,74 @@
+# Arıza Modeli ve OOD Bölme Protokolü
+
+Makine-okunur karşılığı: [`configs/faults.yaml`](../configs/faults.yaml), [`configs/splits.yaml`](../configs/splits.yaml).
+
+## 1. Arıza aileleri (v1: 12 aile)
+
+### Sensör katmanı (S) — ölçüme uygulanır, kapalı çevrimle yayılır
+
+| Kod | Aile | Profil | Şiddet `s` | Tipik hedefler |
+|---|---|---|---|---|
+| S1 | `bias` | adım | 1 – 8 σ | gyro, mag, güneş sensörü, sıcaklık sensörleri, bus gerilim/akım |
+| S2 | `drift` | rampa | 0.5 – 4 σ / 600 s | gyro, sıcaklık, SoC tahmini |
+| S3 | `stuck` | dondurma | süre 300 – 3000 s | her sensör |
+| S4 | `noise` | ek gürültü | 1 – 6 σ | gyro, mag, panel akımları |
+| S5 | `scale` | kazanç | ±%5 – ±%40 | gyro, mag, akım sensörleri |
+| S6 | `intermittent` | olasılıklı spike/dropout | p = 0.005 – 0.05, genlik 5 – 20 σ | her sensör |
+
+### Bileşen katmanı (C) — fiziksel parametreye uygulanır
+
+| Kod | Aile | Fiziksel değişiklik | Şiddet | Bağlaşım imzası (beklenen) |
+|---|---|---|---|---|
+| C1 | `solar_degradation` | panel i'de η çarpanı ↓ (adım veya rampa) | %10 – %60 | panel akımı ↓, SoC eğimi ↓, panel sıcaklığı ↑ (daha az elektrik → daha çok ısı) |
+| C2 | `battery_fade` | kapasite ↓ + R_int ↑ | %10 – %40 | deşarjda gerilim düşüşü ↑, SoC salınımı ↑, batarya sıcaklığı ↑ |
+| C3 | `rw_friction` | RW j'de viskoz/Coulomb sürtünme ↑ | ×2 – ×10 | teker hızı ↓/akım ↑, yönelim hatası ↑, MTQ aktivitesi ↑ |
+| C4 | `heater_stuck_on` | termostat çıkışı = 1 | süre | batarya sıcaklığı ↑, ısıtıcı akımı sabit, SoC ↓ |
+| C5 | `payload_latchup` | faydalı yük akımı sıçraması | +0.3 – +1.5 A | yük akımı ↑, faydalı yük sıcaklığı ↑, olası SAFE geçişi |
+| C6 | `coating_degradation` | yüzey α ↑ (UV/kirlenme) | %10 – %50 | yüz sıcaklıkları yavaş ↑, panel η(T) ↓ |
+
+> Ek aday aileler (v2): MTQ kopukluğu, sensör hizasızlığı, saat kayması (zaman damgası), OBC reset.
+
+### Zamanlama
+
+- `t_onset ~ U(1200 s, T_run − 3000 s)` → her olayın sonrasında ≥ 3000 s gözlem.
+- Kalıcı (varsayılan) veya geçici (`t_end` < koşu sonu; S3/S6 için).
+- v1'de koşu başına **tek arıza**; çoklu arıza (ortak-sebep) v2 esnek hedef.
+
+## 2. Hedef kümeleri
+
+Her aile için `faults.yaml:targets` bir kanal/bileşen listesi tanımlar. Hedefler **gruplanır**
+(E4 için): `adcs_sensors`, `eps_sensors`, `thermal_sensors`, `adcs_components`, `eps_components`,
+`thermal_components`, `payload_components`.
+
+## 3. OOD bölme protokolleri
+
+Tüm protokollerde **denetimsiz** modeller yalnızca `train-nominal` görür; aynı test kümelerinde
+değerlendirilir. Denetimli modeller `train-nominal + train-faulty(görülen)` görür.
+
+| Deney | Görülen (ID) | Görülmeyen (OOD) | Ölçülen soru |
+|---|---|---|---|
+| **E1** Dağılım-içi | tüm aileler (koşu-ayrık) | — | Tavan başarım: denetimli üstün mü? |
+| **E2** LOFO aile-dışı | 11 aile | dışarıda bırakılan 1 aile (12 katlama) | **Merkezî AS** — yeni arıza türü |
+| **E2b** Grup-dışı | S ailelerinin yarısı + C ailelerinin yarısı | kalan yarılar (sabit, 3 tekrar karışık) | Daha zor aile-dışı senaryo |
+| **E3** Şiddet dışkestirimi | s ∈ [orta] | s ∈ [çok düşük] ∪ [çok yüksek] | İnce/kaba arızalara genelleme |
+| **E4** Hedef transferi | aile × hedef grubu A | aynı aile × hedef grubu B | Aynı arıza başka alt sistemde |
+| **E5** Operasyonel kayma | β ∈ [0°,30°], standart takvim | β ∈ [50°,70°], yoğun takvim | Nominal dağılım kayması → yanlış alarm dayanıklılığı |
+| **E6** Ablasyon | E2 ayarları | — | pencere L, latent boyut, bağlaşım kapalı sim, kanal alt kümeleri |
+
+### Genelleme farkı tanımı
+
+Bir yöntem `m`, metrik `M` (ana metrik: olay-tabanlı F1 @ sabit FAR; ikincil: AUPRC) için:
+
+```
+Gap_m      = M_m(ID-test) − M_m(OOD-test)
+RelRob     = Gap_sup − Gap_unsup        (> 0 ⇒ denetimsiz daha dayanıklı)
+NormGap_m  = Gap_m / M_m(ID-test)
+```
+
+**Zorluk kontrolü:** Denetimsiz model için ID/OOD ayrımı "görülmüş" anlamına gelmez (hiçbir arızayı
+görmez); bu yüzden `Gap_unsup` saf **aile zorluğu farkını** ölçer. `RelRob`, bu zorluk farkını
+çıkararak denetimli modelin **görmemekten** kaynaklanan kaybını izole eder. Bu, çalışmanın temel
+metodolojik katkısıdır.
+
+E2'de her katlama için ID-test = görülen ailelerin test koşuları, OOD-test = dışarıda bırakılan
+ailenin test koşuları; her iki kümeye aynı sayıda nominal test koşusu eklenir (precision/FAR için).
