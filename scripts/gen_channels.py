@@ -140,7 +140,7 @@ def gen_python(ch: dict, fa: dict) -> str:
 def gen_dr(ch: dict) -> str:
     lines = [
         f"# {BANNER}",
-        "# input.py içinde: exec(open('Modified_data/telemetry_dr.py').read())",
+        "# input.py içinde: exec(open('Modified_data/telemetry_dr.py', encoding='utf-8').read())",
         'drg = trick.DRAscii("telemetry")',
         "drg.set_freq(trick.DR_Always)",
         f"drg.set_cycle({1.0 / float(ch['rate_hz'])!r})",

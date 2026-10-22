@@ -1,6 +1,6 @@
 # Elle deneme koşusu: cd sim && ./S_main_*.exe RUN_nominal/input.py
-exec(open("Modified_data/telemetry_dr.py").read())
-exec(open("Modified_data/orbit_dr.py").read())
+exec(open("Modified_data/telemetry_dr.py", encoding="utf-8").read())
+exec(open("Modified_data/orbit_dr.py", encoding="utf-8").read())
 
 trick.exec_set_software_frame(0.1)
 trick.real_time_disable()

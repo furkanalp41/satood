@@ -1,5 +1,5 @@
 # ÜRETİLMİŞ DOSYA — elle düzenlemeyin. Kaynak: configs/channels.yaml, configs/faults.yaml (make codegen)
-# input.py içinde: exec(open('Modified_data/telemetry_dr.py').read())
+# input.py içinde: exec(open('Modified_data/telemetry_dr.py', encoding='utf-8').read())
 drg = trick.DRAscii("telemetry")
 drg.set_freq(trick.DR_Always)
 drg.set_cycle(1.0)

@@ -27,5 +27,8 @@ RUN git clone --depth 1 --branch ${TRICK_VERSION} https://github.com/nasa/trick 
 # Python araç zinciri (ML tarafı ayrıca host'ta da çalışabilir)
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
+# Varsayılan POSIX locale'de Python open() ASCII okur; Türkçe yorumlu dosyalar için UTF-8
+ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
+
 WORKDIR /work
 CMD ["bash"]

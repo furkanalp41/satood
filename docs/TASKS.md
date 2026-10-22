@@ -42,7 +42,7 @@ gantt
 
 | ID | Görev | Sahip | Ağ. | Gün | Bağımlılık | Durum |
 |---|---|---|---|---|---|---|
-| T00 | **Repo, Docker Trick imajı, Makefile, CI**<br/><sub>satood/trick:25.1.1 imajı (headless), make image/shell/sim/test-*, GitHub Actions (C++ model testleri + ruff + pytest).</sub> | Furkan | 🟠 | 2 | — | ▶ başladı |
+| T00 | **Repo, Docker Trick imajı, Makefile, CI**<br/><sub>satood/trick:25.1.1 imajı (headless), make image/shell/sim/test-*, GitHub Actions (C++ model testleri + ruff + pytest).</sub> | Furkan | 🟠 | 2 | — | ✅ |
 | T01 | **Telemetri sözlüğü channels.yaml v0 + codegen**<br/><sub>~50 kanal (ad, birim, alt sistem, hız, nominal aralık, sigma_ref, kind). gen_channels.py -> C++ header + Python şema. Büşra onaylar.</sub> | Furkan | 🟠 | 2 | — | ▶ başladı |
 | T02 | **Model arayüz sözleşmesi + job sıralaması**<br/><sub>init()/step(dt)/ölçüm yapıları, birim kuralları, S_define iskeleti ve P10..P80 fazları (ARCHITECTURE §4.2).</sub> | Furkan | 🟢 | 1 | T01 | ⏳ |
 | T03 | **Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu**<br/><sub>Uydu telemetrisi AD (Hundman 2018, ESA-ADB 2024, OPS-SAT), TS-AD değerlendirme eleştirileri (Kim 2022, Wu&Keogh 2021, Garg 2021), AE/Transformer AD (Malhotra 2016, TranAD), OOD (Hendrycks 2017). paper/refs.bib.</sub> | Büşra | 🟠 | 5 | — | ⏳ |
