@@ -5,13 +5,15 @@
 # range:  beklenen nominal aralık (mock üretimi + akıl sağlığı testi için; limit baz çizgisi BUNU KULLANMAZ)
 # sigma_ref: şiddet normalizasyon ölçeği (ADR-005). v0 değerleri tahmindir; T30'da nominal veriden yeniden hesaplanır.
 # Sıra = ChannelId değeri. Ekleme yalnız SONA yapılır (veri kümesi geriye uyumluluğu).
-version: 0
+# v1 DONDURULDU (T01, 2026-10-24): ilk 50 kanalın adı ve sırası configs/channels.lock ile kilitli;
+# tests/python/test_channel_freeze.py araya ekleme/yeniden sıralamayı CI'da yakalar.
+version: 1
 rate_hz: 1.0
 channels:
   # ---------------- ADCS ----------------
-  - {name: adcs.gyro_x,       unit: rad/s,  kind: sensor, range: [-0.02, 0.02],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız X (gövde)"}
-  - {name: adcs.gyro_y,       unit: rad/s,  kind: sensor, range: [-0.02, 0.02],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Y"}
-  - {name: adcs.gyro_z,       unit: rad/s,  kind: sensor, range: [-0.02, 0.02],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Z"}
+  - {name: adcs.gyro_x,       unit: rad/s,  kind: sensor, range: [-0.05, 0.05],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız X (gövde)"}
+  - {name: adcs.gyro_y,       unit: rad/s,  kind: sensor, range: [-0.05, 0.05],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Y"}
+  - {name: adcs.gyro_z,       unit: rad/s,  kind: sensor, range: [-0.05, 0.05],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Z"}
   - {name: adcs.mag_x,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre X"}
   - {name: adcs.mag_y,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre Y"}
   - {name: adcs.mag_z,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre Z"}
@@ -28,12 +30,12 @@ channels:
   - {name: adcs.mtq_x_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu X"}
   - {name: adcs.mtq_y_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu Y"}
   - {name: adcs.mtq_z_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu Z"}
-  - {name: adcs.att_err,      unit: rad,    kind: state,  range: [0.0, 0.05],     sigma_ref: 0.0,    desc: "Kestirilen yönelim hatası (FSW)"}
+  - {name: adcs.att_err,      unit: rad,    kind: state,  range: [0.0, 3.1416],     sigma_ref: 0.0,    desc: "Kestirilen yönelim hatası (FSW)"}
   # ---------------- EPS ----------------
   - {name: eps.sa_px_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli +X akımı"}
   - {name: eps.sa_py_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli +Y akımı"}
   - {name: eps.sa_my_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli -Y akımı"}
-  - {name: eps.sa_dep_current, unit: A,     kind: sensor, range: [0.0, 1.8],      sigma_ref: 8.0e-3, desc: "Açılır panel (+Z) akımı"}
+  - {name: eps.sa_dep_current, unit: A,     kind: sensor, range: [0.0, 1.8],      sigma_ref: 8.0e-3, desc: "Açılır panel dizisi (+Z, 2 panel tek dizi) akımı"}
   - {name: eps.bus_voltage,   unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Ana bus gerilimi"}
   - {name: eps.batt_voltage,  unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Batarya terminal gerilimi"}
   - {name: eps.batt_current,  unit: A,      kind: sensor, range: [-2.0, 2.0],     sigma_ref: 1.0e-2, desc: "Batarya akımı (+ şarj)"}

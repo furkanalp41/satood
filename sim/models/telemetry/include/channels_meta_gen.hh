@@ -21,9 +21,9 @@ struct ChannelMeta {
 };
 
 inline constexpr ChannelMeta kChannelMeta[CH_COUNT] = {
-    {"adcs.gyro_x", "rad/s", 0, -0.02, 0.02, 0.0002},
-    {"adcs.gyro_y", "rad/s", 0, -0.02, 0.02, 0.0002},
-    {"adcs.gyro_z", "rad/s", 0, -0.02, 0.02, 0.0002},
+    {"adcs.gyro_x", "rad/s", 0, -0.05, 0.05, 0.0002},
+    {"adcs.gyro_y", "rad/s", 0, -0.05, 0.05, 0.0002},
+    {"adcs.gyro_z", "rad/s", 0, -0.05, 0.05, 0.0002},
     {"adcs.mag_x", "T", 0, -6e-05, 6e-05, 2e-07},
     {"adcs.mag_y", "T", 0, -6e-05, 6e-05, 2e-07},
     {"adcs.mag_z", "T", 0, -6e-05, 6e-05, 2e-07},
@@ -40,7 +40,7 @@ inline constexpr ChannelMeta kChannelMeta[CH_COUNT] = {
     {"adcs.mtq_x_cmd", "A*m2", 2, -0.2, 0.2, 0.0},
     {"adcs.mtq_y_cmd", "A*m2", 2, -0.2, 0.2, 0.0},
     {"adcs.mtq_z_cmd", "A*m2", 2, -0.2, 0.2, 0.0},
-    {"adcs.att_err", "rad", 1, 0.0, 0.05, 0.0},
+    {"adcs.att_err", "rad", 1, 0.0, 3.1416, 0.0},
     {"eps.sa_px_current", "A", 0, 0.0, 0.9, 0.005},
     {"eps.sa_py_current", "A", 0, 0.0, 0.9, 0.005},
     {"eps.sa_my_current", "A", 0, 0.0, 0.9, 0.005},

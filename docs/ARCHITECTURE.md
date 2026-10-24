@@ -146,7 +146,7 @@ içinde açıkça belgelenir):
 |---|---|
 | Yörünge | 500 km dairesel, SSO (i ≈ 97.4°), RAAN → β açısı parametresi |
 | Kütle / atalet | 8 kg, J = diag(0.12, 0.13, 0.04) kg·m² |
-| Güç | Gövde panelleri (+X, ±Y) + 2 açılır panel (+Z yüzü), GaAs η≈0.29 |
+| Güç | Gövde panelleri (+X, ±Y) + 2 açılır panel (+Z yüzü, **tek dizi**: tek akım sensörü `eps.sa_dep_current`), GaAs η≈0.29 |
 | Batarya | Li-ion 2S2P, 7.4 V nominal, 5.2 Ah |
 | ADCS | 3 tepki tekeri (RW), 3 manyetorkör (MTQ), 3-eksen gyro, magnetometre, güneş sensörü |
 | Faydalı yük | Çok bantlı kamera, görüntüleme 5 W, nadir yönelim gerektirir |
@@ -202,7 +202,8 @@ Hızlar: ADCS dinamiği/sensör/FSW **10 Hz**, yörünge/EPS/ısıl/faydalı yü
 
 #### EPS (`eps/`)
 - **Panel gücü:** `P_i = η(T_i) · A_i · S · max(0, n̂_i·ŝ) · (1 − d_i) · (1 − ecl)`,
-  `η(T) = η₀ [1 + β_T (T − 28 °C)]`, `d_i` = degradasyon (arıza kancası). Panel sıcaklığı ısıl modelden.
+  `η(T) = η₀ [1 + β_T (T − 28 °C)]`, `d_i` = degradasyon (arıza kancası). Panel sıcaklığı ısıl modelden;
+  açılır panel dizisinin ayrı düğümü yoktur, v1'de +Z yüz düğümünün sıcaklığı kullanılır (ısıl yalıtım ihmal).
 - **Batarya:** Li-ion eşdeğer devre: OCV(SoC) eğrisi + R_int(T) + tek RC çifti; kapasite fade ve
   direnç artışı arıza kancası. SoC gerçek değer ve **coulomb sayacı tahmini** (telemetri) ayrı.
 - **Bus:** doğrudan enerji transferi + MPPT verimi; `P_net = η_mppt ΣP_i − ΣP_load`.
