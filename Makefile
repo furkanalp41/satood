@@ -20,8 +20,16 @@ image:            ## Trick Docker imajını kaynaktan derle (pull çalışmazsa)
 shell:            ## Trick imajında etkileşimli kabuk
 	$(DOCKER_RUN) bash
 
-sim:              ## Trick simülasyonunu derle (Docker)
-	$(DOCKER_EXEC) trick-CP
+# Trick, kütüphane bağımlılık listesini sim/build içinde önbelleğe alır; dal değişince (yeni model .hh/.cpp)
+# liste güncellenmeyip link hatası (undefined reference) verebilir. S_define veya model başlıkları son
+# derlemeden beri değiştiyse önce temiz derleme yapılır.
+SIM_STAMP = sim/build/.satood_stamp
+
+sim:              ## Trick simülasyonunu derle (Docker; S_define/başlık değişince otomatik temiz derleme)
+	@stamp=$$(cat sim/S_define $$(find sim/models -name '*.hh' | sort) | sha256sum | cut -c1-16); \
+	if [ -d sim/build ] && [ "$$(cat $(SIM_STAMP) 2>/dev/null)" != "$$stamp" ]; then \
+		echo "S_define/model başlıkları değişti -> temiz Trick derlemesi"; $(MAKE) --no-print-directory sim-clean; fi; \
+	$(DOCKER_EXEC) trick-CP && echo $$stamp > $(SIM_STAMP)
 
 run-nominal: sim  ## RUN_nominal koşusu + duman testi (zaman semantiği, şema, yörünge)
 	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_nominal/input.py > RUN_nominal/run.log 2>&1 || (tail -30 RUN_nominal/run.log; exit 1)'
