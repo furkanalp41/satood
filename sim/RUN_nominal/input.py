@@ -5,9 +5,10 @@ exec(open("Modified_data/orbit_dr.py", encoding="utf-8").read())
 trick.exec_set_software_frame(0.1)
 trick.real_time_disable()
 
-env.orbit.altitude = 500.0e3
-env.orbit.inclination = 97.4 * 3.141592653589793 / 180.0
-env.orbit.raan = 0.0
-env.orbit.use_j2 = 1
+env.model.orbit.altitude = 500.0e3
+env.model.orbit.inclination = 97.4 * 3.141592653589793 / 180.0
+env.model.orbit.use_j2 = 1
+env.model.epoch_jd = env.model.calendar_to_jd(2027, 1, 1, 0, 0, 0.0)
+env.model.ltan_hours = 10.5   # RAAN epoch'taki güneşten türetilir (beta ~ 20 derece, tutulmalı yörünge)
 
 trick.stop(11400.0)

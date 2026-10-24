@@ -20,6 +20,7 @@ protocols:
       - {train: adcs_sensors, test: eps_sensors}
       - {train: eps_sensors,  test: thermal_sensors}
       - {train: thermal_sensors, test: adcs_sensors}
+  # β, kampanya üreteci tarafından orbit.ltan_hours + epoch_jd seçilerek elde edilir (docs/notes/ENVIRONMENT.md)
   E5_operational_shift:
     train: {beta_deg: [0, 30],  schedule: standard}
     test:  {beta_deg: [50, 70], schedule: dense}
