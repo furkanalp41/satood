@@ -9,8 +9,8 @@ Ağırlık: 🔴 ağır · 🟠 orta · 🟢 hafif. Gün = tahmini kişi-gün.
 
 | Kişi | GitHub | Görev | Kişi-gün | 🔴 | 🟠 | 🟢 |
 |---|---|---|---|---|---|---|
-| Furkan | @furkanalp41 | 26 | 90 | 8 | 13 | 5 |
-| Büşra | @Busramangaoglu | 21 | 73 | 0 | 14 | 7 |
+| Furkan | @furkanalp41 | 27 | 91 | 8 | 13 | 6 |
+| Büşra | @Busramangaoglu | 22 | 74 | 0 | 14 | 8 |
 
 ## Zaman çizelgesi
 
@@ -141,6 +141,7 @@ gantt
 | T61 | **Bildiri: Giriş, ilgili çalışmalar, deneyler, sonuç**<br/><sub></sub> | Büşra | 🟠 | 4 | T55 | ⏳ |
 | T62 | **İç hakem turu + revizyon + gönderim**<br/><sub></sub> | Furkan + Büşra | 🟢 | 2 | T60, T61 | ⏳ |
 | T63 | **Açık kaynak sürüm: public repo, v1.0, Zenodo DOI**<br/><sub></sub> | Furkan | 🟢 | 2 | T62 | ⏳ |
+| T64 | **PHM 2027 özeti (≤300 kelime)** · Hafta 4–5 · **son tarih 29.11.2026**<br/><sub>PHM Society 2027 özet gönderimi: araştırma sorusu, yöntem (simülatör + 12 aile + LOFO + Gap/RelRob), beklenen katkılar. Sonuç rakamı yok.</sub> | Furkan + Büşra | 🟢 | 1 | T03, T06 | ⏳ |
 
 ## Çalışma düzeni
 
