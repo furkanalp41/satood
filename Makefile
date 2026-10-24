@@ -23,8 +23,9 @@ shell:            ## Trick imajında etkileşimli kabuk
 sim:              ## Trick simülasyonunu derle (Docker)
 	$(DOCKER_EXEC) trick-CP
 
-run-nominal: sim  ## RUN_nominal koşusu
-	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_nominal/input.py'
+run-nominal: sim  ## RUN_nominal koşusu + duman testi (zaman semantiği, şema, yörünge)
+	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_nominal/input.py > RUN_nominal/run.log 2>&1 || (tail -30 RUN_nominal/run.log; exit 1)'
+	uv run python scripts/sim_smoke_check.py
 
 sim-clean:
 	$(DOCKER_EXEC) bash -c 'trick-CP -c 2>/dev/null; rm -rf build S_main_*.exe S_source.* makefile .S_library_* trick.zip RUN_*/log_* RUN_*/S_* RUN_*/*.header'

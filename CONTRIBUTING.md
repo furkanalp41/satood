@@ -26,9 +26,10 @@
       /* durum: Trick tarafından kaydedilebilir */
       Xyz();                  // makul varsayılanlar
       void init(...);         // ("initialization") — parametrelerden türetilen durum
-      void step(double dt, ...);  // ("scheduled") — sabit adım, RK4 içeride
+      void step(double dt, ...);  // (dt, dt, "scheduled") — [t-dt, t] aralığı, sabit adım RK4
   };
   ```
+- Girdi/çıktı yapıları ve zaman semantiği: [`docs/INTERFACES.md`](docs/INTERFACES.md).
 - Rastgelelik yalnızca `satood::Rng` ile ve alt sisteme ait `Stream` ile (determinizm, §4.5).
 - Fiziksel sabitler `common/include/constants.hh`'de; sihirli sayı yok.
 - Her model için `tests/cpp/test_<model>.cc`; analitik bir çözümle karşılaştırma tercih edilir.

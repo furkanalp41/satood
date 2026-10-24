@@ -170,6 +170,10 @@ P70  payload.step()          takvim, güç/ısı talebi, veri tamponu
 P80  telemetry.pack()        TelemetryBus doldur + etiket akışı (fault_active, family, target, severity)
 ```
 
+**Zaman semantiği** ([INTERFACES §2](INTERFACES.md)): durumu ilerleten job'lar t = dt'den başlar ve
+[t − dt, t] aralığını entegre eder; anlık job'lar t = 0'dan başlar; FSW komutu bir sonraki aralıkta
+sabit tutulur (ZOH). Böylece t anındaki kayıt t anındaki durumu gösterir.
+
 Hızlar: ADCS dinamiği/sensör/FSW **10 Hz**, yörünge/EPS/ısıl/faydalı yük **1 Hz**, telemetri kaydı
 **1 Hz** (ADCS kanalları 1 Hz'e indirgenir — son örnek). Hepsi `trick.exec_set_software_frame(0.1)` ile.
 
