@@ -1,0 +1,138 @@
+% SatOOD bildiri iskeleti (T06). Yalnız bölüm yapısı ve madde planı — sonuç/rakam yok.
+% Derleme: paper/README.md
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+
+% Taslak aşamasında görünür not
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Do Unsupervised Detectors Generalize Better to Unseen Faults?\\
+A Simulation Benchmark for Out-of-Distribution Fault Detection in Satellite Telemetry}
+% TODO: başlık hedef konferansa göre kesinleşecek (docs/notes/VENUES.md)
+
+\author{%
+\IEEEauthorblockN{Furkan Alp \todo{soyad}}
+\IEEEauthorblockA{\todo{bölüm, kurum}\\ \todo{e-posta}}
+\and
+\IEEEauthorblockN{B\"u\c{s}ra Mangao\u{g}lu}
+\IEEEauthorblockA{\todo{bölüm, kurum}\\ \todo{e-posta}}
+}
+
+\maketitle
+
+\begin{abstract}
+\todo{Abstract — sonuçlar gelince (T61).}
+% - Problem: telemetri AD; denetimli yöntemler dağılım-içi iyi, görülmemiş arıza ailesinde?
+% - Yöntem: bağlaşık fizik simülatörü (Trick) + 12 aile parametrik hata enjeksiyonu + LOFO protokolü
+% - Ölçüt: composite F1 @ sabit FAR, Gap / RelRob
+% - Bulgu: (E2 sonucu) — tek cümle, rakamla
+\end{abstract}
+
+\begin{IEEEkeywords}
+satellite telemetry, anomaly detection, fault injection, out-of-distribution generalization, autoencoders
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+% TODO (T61):
+% - Uydu FDIR'da veri güdümlü AD ihtiyacı; gerçek telemetride arızalar seyrek ve etiketleri kontrolsüz
+% - Denetimli yöntemler dağılım-içi iyi (OPSSAT-AD) ama yeni arıza türleri operasyonda kaçınılmaz
+% - Araştırma sorusu: yalnız nominal veriyle eğitilen denetimsiz yöntemler aile-dışı arızaya ne ölçüde dayanıklı?
+% - Katkılar (3 madde): simülatör + enjeksiyon, LOFO/E1–E6 protokolü + Gap/RelRob, açık veri kümesi ve kod
+
+\section{Related Work}
+\label{sec:related}
+% TODO (T61) — kaynak: docs/notes/RELATED_WORK.md (sentez + boşluk paragrafı)
+% - Uzay telemetrisi AD ve benchmark'lar (SMAP/MSL, ESA-ADB, OPSSAT-AD)
+% - TSAD değerlendirme eleştirileri (point-adjust, composite F1, kusurlu benchmark'lar)
+% - Derin AE/Transformer AD ve klasik baz çizgiler
+% - OOD / açık-küme tanıma; görülmemiş anomali sınıfına genelleme (Deep SAD)
+
+\section{Simulator and Fault Injection}
+\label{sec:sim}
+% TODO (T60, Furkan):
+% - Trick tabanlı mimari; modeller Trick'ten bağımsız C++ (ADR-001); job fazları P10–P80
+% - Alt sistemler: yörünge/çevre (J2, tutulma), ADCS, EPS, ısıl, faydalı yük, FSW mod yöneticisi; bağlaşım matrisi
+% - Hata enjeksiyonu: 6 sensör + 6 bileşen ailesi, şiddet/başlangıç/hedef parametreleri, etiket akışı
+% - V&V: analitik karşılaştırmalar, determinizm, performans (Şekil: bağlaşım zinciri örneği)
+
+\section{Dataset}
+\label{sec:dataset}
+% TODO (T60/T31):
+% - Kampanya: koşu sayısı, süre, kanal sayısı (50), 1 Hz; nominal + arızalı koşu dağılımı
+% - sigma_ref kalibrasyonu (ADR-005), Parquet + manifest/hash, lisans
+% - Aile imzaları (Şekil: her aileden örnek imza), affected_channels
+
+\section{Methods}
+\label{sec:methods}
+% TODO (T61):
+% - Ön işleme: sonu-hizalı pencereleme, normalizasyon (yalnız train-nominal istatistikleri)
+% - Denetimsiz: limit kontrolü, Isolation Forest, OC-SVM, LSTM-AE, Transformer-AE
+% - Denetimli: 1D-CNN, LSTM, GBDT; ikili skor 1-p(nominal)
+% - Eşit hiperparametre bütçesi; FAR-hedefli eşik + kalıcılık filtresi
+
+\section{Evaluation Protocol}
+\label{sec:protocol}
+% TODO (T61) — kaynak: docs/EVALUATION_PROTOCOL.md, docs/FAULT_MODEL.md §3
+% - Metrikler: composite F1 (ana), olay P/R, AUROC/AUPRC, tespit gecikmesi, FAR; point-adjust yok
+% - OOD bölmeleri E1–E6 (Tablo: görülen / görülmeyen)
+% - Genelleme farkı: Gap, NormGap, RelRob ve zorluk kontrolü argümanı
+% - İstatistik: 5 tohum, bootstrap GA, Wilcoxon / Friedman–Nemenyi
+
+\section{Experiments}
+\label{sec:experiments}
+% Tablo~\ref{tab:main} ana sonuç tablosu (paper/tables/main_results.tex)
+\input{tables/main_results}
+
+\subsection{E1: In-Distribution Performance}
+\label{sec:e1}
+% TODO (T50): tavan başarım; denetimli üstün mü? ID cF1, AUPRC, gecikme
+
+\subsection{E2/E2b: Leave-One-Family-Out and Group-Out Generalization}
+\label{sec:e2}
+% TODO (T51): merkezî deney; Gap/RelRob; Şekil (a) aile × yöntem OOD cF1 ısı haritası
+% - E2b: grup-dışı, daha zor senaryo
+
+\subsection{E3: Severity Extrapolation}
+\label{sec:e3}
+% TODO (T52): orta şiddetle eğit, çok düşük/çok yüksekte test; Şekil (b) şiddet–recall eğrileri
+
+\subsection{E4: Target Transfer}
+\label{sec:e4}
+% TODO (T52): aynı aile, farklı hedef grubu (alt sistem)
+
+\subsection{E5: Operational Shift}
+\label{sec:e5}
+% TODO (T53): beta açısı + yoğun takvim kayması; FAR dayanıklılığı; Şekil (d) FAR – beta
+
+\subsection{E6: Ablations}
+\label{sec:e6}
+% TODO (T54): pencere L, latent boyut, bağlaşım kapalı simülatör, kanal alt kümeleri
+
+\section{Discussion}
+\label{sec:discussion}
+% TODO (T61):
+% - Hangi aileler denetimli yöntemler için en zor ve neden (bağlaşım imzası)?
+% - Gecikme–FAR ödünleşimi; operasyonel çıkarımlar
+% - Sınırlılıklar: sentetik veri, model doğruluğu, gerçek veriyle akıl sağlığı (T56)
+
+\section{Conclusion}
+\label{sec:conclusion}
+% TODO (T61):
+% - Ana bulgu (tek cümle), katkıların özeti
+% - Açık veri kümesi ve kod (Zenodo DOI)
+% - Gelecek çalışma
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

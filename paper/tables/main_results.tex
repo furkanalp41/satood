@@ -1,0 +1,24 @@
+% Ana sonuç tablosu iskeleti — sütunlar docs/EVALUATION_PROTOCOL.md §5 ile birebir.
+% Satırlar deney koşucusu (T47) tarafından üretilecek; elle rakam yazmayın.
+\begin{table*}[t]
+\centering
+\caption{Main results (E2, leave-one-family-out). Mean $\pm$ std over folds and 5 seeds.}
+\label{tab:main}
+\begin{tabular}{l c c c c c c c}
+\toprule
+Method & ID cF1 & OOD cF1 & Gap & NormGap & AUPRC ID/OOD & Median delay ID/OOD (s) & FAR (/day) \\
+\midrule
+\multicolumn{8}{l}{\emph{Unsupervised}} \\
+Limit check      & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+Isolation Forest & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+OC-SVM           & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+LSTM-AE          & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+Transformer-AE   & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+\midrule
+\multicolumn{8}{l}{\emph{Supervised}} \\
+1D-CNN           & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+LSTM             & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+GBDT             & -- & -- & -- & -- & -- / -- & -- / -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
