@@ -69,9 +69,9 @@ tasks:
   - {id: T16, phase: F1, owner: busra, weight: medium, days: 5, title: "Isıl düğüm modeli (10 düğüm) + termostatlı ısıtıcı",
      area: sim, deps: [T10],
      desc: "SIM-08; kararlı-hal analitik karşılaştırma (tek düğüm radyatör); ısıtıcı-takılı ve kaplama kancaları."}
-  - {id: T17, phase: F1, owner: busra, weight: light, days: 3, title: "Faydalı yük: takvim, güç/ısı, veri tamponu, downlink",
+  - {id: T17, phase: F1, owner: busra, weight: light, days: 3, title: "Faydalı yük + iletişim: takvim, güç/ısı, veri tamponu, downlink",
      area: sim, deps: [T10],
-     desc: "SIM-09; latch-up kancası."}
+     desc: "SIM-09; latch-up kancası; iletişim (LOAD_COMMS, com.tx_on) bu modelde (ADR-009)."}
   - {id: T18, phase: F1, owner: furkan, weight: medium, days: 3, title: "FSW mod yöneticisi (NOMINAL_SUN/IMAGING/SAFE)",
      area: sim, deps: [T14, T15, T17],
      desc: "SIM-10; histerezisli geçişler; onboard kaba limit kontrolü."}

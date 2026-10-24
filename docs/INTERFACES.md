@@ -49,6 +49,7 @@ Bu dosya ile `interfaces.hh` **birlikte** değişir; arayüz değişikliği diğ
 | EPS | `AttitudeState` (güneş geliş açısı) | t (ADCS bu adımda önce koştu) |
 | EPS | `ThermalState` (panel/batarya sıcaklığı) | t − dt (ısıl bu adımda sonra koşar) |
 | Isıl | `PowerState.heat_to_node` | t (EPS bu adımda önce koştu) |
+| Isıl | `PowerState.panel_power` | t (EPS bu adımda önce koştu) |
 
 EPS ↔ ısıl döngüsü bir adım gecikmeli açık bağlaşımdır; en küçük ısıl zaman sabiti ≫ 1 s olduğu için
 hata ihmal edilebilir (T16'da kararlılık testiyle doğrulanır).
@@ -59,14 +60,60 @@ hata ihmal edilebilir (T16'da kararlılık testiyle doğrulanır).
 |---|---|---|---|
 | `EnvironmentOut` | Çevre — P10, 1 Hz (T11) | ADCS, EPS, ısıl, FSW | r, v, güneş yönü/mesafe/akısı, tutulma, B (ECI), albedo, Dünya IR, β |
 | `AttitudeState` | ADCS dinamiği — P30, 10 Hz (T12) | EPS, ısıl, ADCS sensörleri | q_b_i, ω (gerçek), gövdede güneş/nadir/B |
-| `PowerDemand` | Her yük kendi alanını: OBC (EPS sabiti), ADCS (RW+MTQ), ısıl (ısıtıcı), faydalı yük, iletişim | EPS | Yük başına güç talebi (W) |
-| `PowerState` | EPS — P30, 1 Hz (T15) | Isıl, FSW (kayıt) | Bus gerilimi, gerçek SoC, düğüm başına elektriksel kayıp ısı |
+| `PowerDemand` | Her yük kendi alanını yazar — alan sahipleri §4.2 | EPS | Yük başına güç talebi (W) |
+| `PowerState` | EPS — P30, 1 Hz (T15) | Isıl, faydalı yük, ADCS, FSW (kayıt) | Bus gerilimi, gerçek SoC, düğüm başına elektriksel kayıp ısı, **panel başına çekilen elektrik gücü** (§4.3) |
 | `ThermalState` | Isıl — P30, 1 Hz (T16) | EPS, ısıl sensörleri | 10 düğüm sıcaklığı (K), ısıtıcı durumu |
 | `ComponentFaults` | FaultInjector — P20, 1 Hz (T20/T21) | EPS, ısıl, ADCS, faydalı yük | Bileşen arıza kancaları (nötr = 1 / 0) |
-| `PayloadRequest` | Faydalı yük — P70, 1 Hz (T17) | FSW | Görüntüleme / downlink penceresi |
+| `PayloadRequest` | Faydalı yük + iletişim — P70, 1 Hz (T17) | FSW | Görüntüleme / downlink penceresi (FSW için bilgi; verici kararı T17'de, §4.2) |
 | `ModeCommand` | FSW mod yöneticisi — P60, 10 Hz (T18) | ADCS kontrol, faydalı yük, ısıl | Mod, yönelim hedefi, faydalı yük izni, ısıtıcı eşikleri |
 | `ActuatorCommand` | FSW kontrol yasası — P60, 10 Hz (T14) | ADCS dinamiği P30 (sonraki adım, ZOH) | RW tork komutu (N·m), MTQ dipol komutu (A·m²) |
 | `MeasurementFrame` | Sensörler P40 (kendi kanalları) → FaultInjector P50 | FSW P60, telemetri P80 | `value[CH_COUNT]` — ölçülen (ve varsa bozulmuş) kanal değerleri |
+
+### 4.1 Kanal üreticileri
+
+Her telemetri kanalını **tek bir model** yazar (`MeasurementFrame`'e, P40 sensörler / P60 FSW / P70 faydalı yük
+fazlarında). Sensör kanalları, sensörü taşıyan alt sistemindir; sensör olmayan kanallar tek tek:
+
+| Kanal(lar) | Tür | Üretici (görev) |
+|---|---|---|
+| `adcs.gyro_*`, `adcs.mag_*`, `adcs.sun_*`, `adcs.sun_valid`, `adcs.rw*_speed`, `adcs.rw*_current` | sensör / bayrak | ADCS sensörleri (T13) |
+| `adcs.mtq_*_cmd`, `adcs.att_err` | komut / durum | ADCS FSW: kestirim + kontrol (T14) |
+| `eps.*` (akımlar, gerilimler) | sensör | EPS (T15) |
+| `eps.batt_soc_est` | durum | EPS coulomb sayacı (T15) |
+| `th.t_*` | sensör | Isıl (T16) |
+| `th.heater_on` | bayrak | Isıl termostatı (T16) |
+| `pl.state`, `pl.detector_temp`, `pl.buffer_fill` | bayrak / sensör / durum | Faydalı yük (T17) |
+| **`com.tx_on`** | bayrak | **Faydalı yük + iletişim (T17)** — ADR-009 |
+| `fsw.mode` | bayrak | FSW mod yöneticisi (T18) |
+
+### 4.2 `PowerDemand` alan sahipleri
+
+| Alan | Yazan (görev) | Not |
+|---|---|---|
+| `LOAD_OBC` | EPS (T15) | sabit OBC gücü, EPS parametresi |
+| `LOAD_ADCS` | ADCS dinamiği (T12) | RW akımları·V_bus + MTQ + elektronik |
+| `LOAD_HEATER` | Isıl (T16) | termostat çıkışı × ısıtıcı gücü |
+| `LOAD_PAYLOAD` | Faydalı yük (T17) | görüntüleme/bekleme gücü + **latch-up: `payload_extra_current · V_bus`** |
+| `LOAD_COMMS` | **Faydalı yük + iletişim (T17)** — ADR-009 | verici açıkken iletişim gücü; SAFE modda verici kapalı |
+
+**Birim dönüşümü:** `ComponentFaults.payload_extra_current` amper cinsindendir; faydalı yük bunu
+`P = I · PowerState.bus_voltage` ile W'a çevirip `LOAD_PAYLOAD`'a ekler. P70'te okunan `bus_voltage`, aynı t
+anında P30'da EPS'nin yazdığı değerdir.
+
+### 4.3 Enerji muhasebesi (panel ↔ ısıl)
+
+Panelin soğurduğu güneş gücünün bir kısmı elektriğe dönüşür, EPS'ye gider ve yüklerde (`heat_to_node`)
+yeniden ısı olur. Aynı enerjinin iki kez sayılmaması için:
+
+- EPS (T15) her panelden çektiği elektrik gücünü `PowerState.panel_power[p]`'ye yazar.
+- Isıl (T16) bu gücü panelin taşındığı yüzün soğurulan güneş gücünden düşer:
+  `Q_yüz = α·k_α·S·A·max(0, n̂·ŝ)·(1 − tutulma) − Σ_{p: panel_thermal_node(p) = yüz} panel_power[p] + …`
+- Eşleme `panel_thermal_node()`: `PANEL_PX → TH_PX`, `PANEL_PY → TH_PY`, `PANEL_MY → TH_MY`, `PANEL_DEP → TH_PZ`.
+- **Yük → düğüm eşlemesi** (`heat_to_node`) EPS'nin (T15) sorumluluğundadır ve T15'te tablolanır
+  (OBC → TH_OBC, ADCS → TH_RW, ısıtıcı → TH_BATT, faydalı yük → TH_PAYLOAD, batarya I²R → TH_BATT;
+  iletişim için öneri TH_OBC, aviyonik yığını).
+- Sonuç: C1 (panel degradasyonu) arızasında daha az elektrik çekilir → panel yüzü daha çok ısınır; bu imza
+  ([FAULT_MODEL](FAULT_MODEL.md) C1) böylece fiziksel olarak tutarlı üretilir.
 
 ### Arıza kancaları ↔ arıza aileleri ([FAULT_MODEL](FAULT_MODEL.md))
 
@@ -76,7 +123,7 @@ hata ihmal edilebilir (T16'da kararlılık testiyle doğrulanır).
 | `batt_capacity_mult`, `batt_rint_mult` | C2 battery_fade | 1, 1 | EPS |
 | `rw_friction_mult[RW_COUNT]` | C3 rw_friction | 1 | ADCS |
 | `heater_stuck_on` | C4 heater_stuck_on | 0 | Isıl |
-| `payload_extra_current` | C5 payload_latchup | 0 A | Faydalı yük (→ EPS talebi, ısı) |
+| `payload_extra_current` | C5 payload_latchup | 0 A | Faydalı yük (`I·V_bus` → `LOAD_PAYLOAD`, ısı) |
 | `face_alpha_mult[TH_FACE_COUNT]` | C6 coating_degradation | 1 | Isıl |
 
 Sensör ailelerinin (S1–S6) kancası ayrı bir alan değildir: FaultInjector `MeasurementFrame.value[ChannelId]`
