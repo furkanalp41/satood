@@ -52,3 +52,13 @@ TEST(Interfaces, IndexEnumsFollowChannelOrder) {
     EXPECT_EQ(CH_ADCS_RW1_CURRENT + RW_3, CH_ADCS_RW3_CURRENT);
     EXPECT_EQ(CH_EPS_OBC_CURRENT + LOAD_COMMS, CH_EPS_COMMS_CURRENT);
 }
+
+TEST(Interfaces, PanelPowerDefaultsAndPanelToFaceMapping) {  // review #50 point 1
+    PowerState p;
+    for (double w : p.panel_power) EXPECT_EQ(w, 0.0);
+    EXPECT_EQ(panel_thermal_node(PANEL_PX), TH_PX);
+    EXPECT_EQ(panel_thermal_node(PANEL_PY), TH_PY);
+    EXPECT_EQ(panel_thermal_node(PANEL_MY), TH_MY);
+    EXPECT_EQ(panel_thermal_node(PANEL_DEP), TH_PZ);  // deployable string on the +Z face
+    for (int k = 0; k < PANEL_COUNT; ++k) EXPECT_LT(panel_thermal_node(k), TH_FACE_COUNT);  // always a face
+}

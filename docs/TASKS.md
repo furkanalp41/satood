@@ -65,7 +65,7 @@ gantt
 | T14 | **ADCS FSW: kestirim (gyro+TRIAD) + PD/B-dot + momentum boşaltma**<br/><sub>SIM-04: 600 s içinde <1° hata. MEKF esnek hedef (SIM-15).</sub> | Furkan | 🔴 | 7 | T13 | ⏳ |
 | T15 | **EPS: paneller, Li-ion ECM, bus, yükler, coulomb sayacı**<br/><sub>SIM-06/07: enerji dengesi testi. Arıza kancaları: panel degradasyon, kapasite fade, R_int. Furkan inceler.</sub> | Büşra | 🟠 | 6 | T10 | ⏳ |
 | T16 | **Isıl düğüm modeli (10 düğüm) + termostatlı ısıtıcı**<br/><sub>SIM-08; kararlı-hal analitik karşılaştırma (tek düğüm radyatör); ısıtıcı-takılı ve kaplama kancaları.</sub> | Büşra | 🟠 | 5 | T10 | ⏳ |
-| T17 | **Faydalı yük: takvim, güç/ısı, veri tamponu, downlink**<br/><sub>SIM-09; latch-up kancası.</sub> | Büşra | 🟢 | 3 | T10 | ⏳ |
+| T17 | **Faydalı yük + iletişim: takvim, güç/ısı, veri tamponu, downlink**<br/><sub>SIM-09; latch-up kancası; iletişim (LOAD_COMMS, com.tx_on) bu modelde (ADR-009).</sub> | Büşra | 🟢 | 3 | T10 | ⏳ |
 | T18 | **FSW mod yöneticisi (NOMINAL_SUN/IMAGING/SAFE)**<br/><sub>SIM-10; histerezisli geçişler; onboard kaba limit kontrolü.</sub> | Furkan | 🟠 | 3 | T14, T15, T17 | ⏳ |
 | T19 | **Bağlaşım entegrasyonu: S_define, job fazları, DR, TelemetryBus**<br/><sub>Tüm sim object'ler; 1 Hz DRAscii; determinism testi (SIM-13); performans (SIM-14).</sub> | Furkan | 🔴 | 5 | T11, T14, T15, T16, T17, T18 | ⏳ |
 | T1A | **Simülatör V&V: bağlaşım testleri + fiziksel akıl sağlığı defteri**<br/><sub>SIM-11: ARCHITECTURE §4.4 matrisindeki her satır için test; nominal koşu grafik defteri. (Başkasının kodunu test etmek = çapraz kontrol.)</sub> | Büşra | 🟠 | 4 | T19 | ⏳ |

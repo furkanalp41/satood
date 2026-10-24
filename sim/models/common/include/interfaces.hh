@@ -80,9 +80,22 @@ public:
     double bus_voltage;               /* (V) */
     double soc_true;                  /* (--) true state of charge (truth, not telemetry) */
     double heat_to_node[TH_NODE_COUNT]; /* (W) electrical dissipation deposited per thermal node */
+    double panel_power[PANEL_COUNT];  /* (W) electrical power extracted from each panel; thermal subtracts
+                                         it from that face's absorbed solar power (energy counted once) */
 
-    PowerState() : bus_voltage(7.4), soc_true(1.0), heat_to_node{0, 0, 0, 0, 0, 0, 0, 0, 0, 0} {}
+    PowerState()
+        : bus_voltage(7.4), soc_true(1.0), heat_to_node{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, panel_power{0, 0, 0, 0} {}
 };
+
+// Thermal face node that carries each solar panel (the deployable string sits on the +Z face, v1).
+inline int panel_thermal_node(int panel) {
+    switch (panel) {
+        case PANEL_PX: return TH_PX;
+        case PANEL_PY: return TH_PY;
+        case PANEL_MY: return TH_MY;
+        default: return TH_PZ;  // PANEL_DEP
+    }
+}
 
 // P30 thermal output (truth). EPS reads it one step late inside P30 (see docs/INTERFACES.md).
 class ThermalState {
