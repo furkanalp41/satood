@@ -147,6 +147,15 @@ public:
           heater_on_temp(278.15), heater_off_temp(283.15) {}
 };
 
+// P60 FSW actuator commands for ADCS, held over the next interval (zero-order hold).
+class ActuatorCommand {
+public:
+    double rw_torque_cmd[RW_COUNT];  /* (N*m) reaction wheel motor torque commands */
+    double mtq_dipole_cmd[3];        /* (A*m2) magnetorquer dipole commands, body x/y/z */
+
+    ActuatorCommand() : rw_torque_cmd{0, 0, 0}, mtq_dipole_cmd{0, 0, 0} {}
+};
+
 // Sensor layer frame, indexed by ChannelId. Sensors write their own channels (P40), the
 // FaultInjector modifies them (P50), FSW reads them (P60), telemetry packs them (P80).
 class MeasurementFrame {

@@ -12,6 +12,7 @@ LIBRARY DEPENDENCIES: ()
 
 ##include "common/include/interfaces.hh"
 ##include "environment/include/Environment.hh"
+##include "adcs/include/AdcsDynamics.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
@@ -33,6 +34,7 @@ public:
     ComponentFaults faults;
     PayloadRequest payload_req;
     ModeCommand cmd;
+    ActuatorCommand act;
     MeasurementFrame meas;
 
     SignalsSimObject() {}
@@ -49,7 +51,23 @@ public:
     }
 };
 
-// TODO(T12-T14): AdcsSimObject     P30 (0.1, 0.1) dynamics; P40 (0.1) sensors; P60 (0.1) fsw
+class AdcsSimObject : public Trick::SimObject {
+public:
+    AdcsDynamics dyn;
+    EnvironmentOut* env;      /* ** -> sig.env */
+    ActuatorCommand* act;     /* ** -> sig.act */
+    ComponentFaults* faults;  /* ** -> sig.faults */
+    PowerState* power;        /* ** -> sig.power */
+    AttitudeState* att;       /* ** -> sig.att */
+    PowerDemand* demand;      /* ** -> sig.demand */
+
+    AdcsSimObject() : env(0), act(0), faults(0), power(0), att(0), demand(0) {
+        ("initialization") dyn.init(*env, *power, *att, *demand);
+        P30 (0.1, 0.1, "scheduled") dyn.step(0.1, *env, *act, *faults, *power, *att, *demand);
+        // TODO(T13): P40 (0.1) sensors -> sig.meas;  TODO(T14): P60 (0.1) estimation + control -> sig.act
+    }
+};
+
 // TODO(T15):     EpsSimObject      P30 (1.0, 1.0) eps.step(1.0, sig.env, sig.att, sig.demand,
 //                                  sig.thermal, sig.faults, sig.power); P40 (1.0) eps sensors -> sig.meas
 // TODO(T16):     ThermalSimObject  P30 (1.0, 1.0) thermal.step(...); P40 (1.0) sensors -> sig.meas
@@ -69,9 +87,16 @@ public:
 
 SignalsSimObject sig;
 EnvSimObject env;
+AdcsSimObject adcs;
 TelemetrySimObject tlm;
 
 // Wire producers to the shared signals (runs before any job).
 void create_connections() {
     env.out = &sig.env;
+    adcs.env = &sig.env;
+    adcs.act = &sig.act;
+    adcs.faults = &sig.faults;
+    adcs.power = &sig.power;
+    adcs.att = &sig.att;
+    adcs.demand = &sig.demand;
 }

@@ -65,6 +65,7 @@ hata ihmal edilebilir (T16'da kararlılık testiyle doğrulanır).
 | `ComponentFaults` | FaultInjector — P20, 1 Hz (T20/T21) | EPS, ısıl, ADCS, faydalı yük | Bileşen arıza kancaları (nötr = 1 / 0) |
 | `PayloadRequest` | Faydalı yük — P70, 1 Hz (T17) | FSW | Görüntüleme / downlink penceresi |
 | `ModeCommand` | FSW mod yöneticisi — P60, 10 Hz (T18) | ADCS kontrol, faydalı yük, ısıl | Mod, yönelim hedefi, faydalı yük izni, ısıtıcı eşikleri |
+| `ActuatorCommand` | FSW kontrol yasası — P60, 10 Hz (T14) | ADCS dinamiği P30 (sonraki adım, ZOH) | RW tork komutu (N·m), MTQ dipol komutu (A·m²) |
 | `MeasurementFrame` | Sensörler P40 (kendi kanalları) → FaultInjector P50 | FSW P60, telemetri P80 | `value[CH_COUNT]` — ölçülen (ve varsa bozulmuş) kanal değerleri |
 
 ### Arıza kancaları ↔ arıza aileleri ([FAULT_MODEL](FAULT_MODEL.md))

@@ -1,6 +1,7 @@
 # Elle deneme koşusu: cd sim && ./S_main_*.exe RUN_nominal/input.py
 exec(open("Modified_data/telemetry_dr.py", encoding="utf-8").read())
 exec(open("Modified_data/orbit_dr.py", encoding="utf-8").read())
+exec(open("Modified_data/adcs_dr.py", encoding="utf-8").read())
 
 trick.exec_set_software_frame(0.1)
 trick.real_time_disable()
@@ -12,3 +13,6 @@ env.model.epoch_jd = env.model.calendar_to_jd(2027, 1, 1, 0, 0, 0.0)
 env.model.ltan_hours = 10.5   # RAAN epoch'taki güneşten türetilir (beta ~ 20 derece, tutulmalı yörünge)
 
 trick.stop(11400.0)
+
+# ADCS: kontrolcü yok (T14 gelene kadar) — dinginlikten serbest sürüklenme (gravity gradient + artık dipol)
+adcs.dyn.w0 = [0.0, 0.0, 0.0]
