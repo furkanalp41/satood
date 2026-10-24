@@ -45,3 +45,30 @@ resmî Trick tutorial'ı, `SIM_cannon_analytic` → Data Recording (repo dışı
 - `trick-dre` GUI'si başsız konteynerde açılmaz → DR dosyasını elle yazdım (`DRBinary` ve
   karşılaştırma için `DRAscii`; `.trk` ikili, CSV'yi pandas doğrudan okur).
 - Grafik için matplotlib projede yok → `uv run --with matplotlib` (projeye bağımlılık eklemeden).
+
+## Furkan
+
+Ortam: Ubuntu 24.04 (Linux host), imaj `docker/Dockerfile.trick`'ten kaynaktan derlendi ve GHCR'ye
+yüklendi (`make pull`). Tutorial `SIM_cannon_analytic` → Data Recording, repo dışında: çarpma
+t = 5,09683995922528 s, x = 220,6996441856 m — analitik `2·v₀ sin30°/g` ve Büşra'nın sonucuyla aynı.
+
+> Şeffaflık: Bu bölüm Furkan'ın Claude Code oturumunda, projedeki altyapı çalışmasından çıkarılarak
+> hazırlandı. Kontrol sorularının cevapları Furkan'ın kendi cevapları olarak issue #5'e eklenecek.
+
+### Büşra'nın bölümünü tamamlayan dersler (altyapı tarafı)
+
+| Konu | Ne oldu | Ders / SatOOD'daki karşılığı |
+|---|---|---|
+| **Zaman semantiği** | Cannon modeli durumu t anında *değerlendirir* (analitik çözüm) → DR kaydı doğru ana ait. Yörünge modelimiz ise t anında [t, t+dt] *ilerletiyordu* → "t=0" satırı t=1 s durumunu taşıyordu (Büşra'nın bulgusu, r_y = −980 m = v_y·1 s). | Durumu ilerleten job'lar `(dt, dt, "scheduled")` ile t=dt'den başlar ve [t−dt, t]'yi entegre eder; anlık job'lar t=0'dan. `make run-nominal` sonundaki duman testi t=0 kaydının başlangıç durumu olduğunu denetler ([INTERFACES §2](../INTERFACES.md)). |
+| **Faz + sınıf + sıra** | Aynı anda: önce job'lar (P küçükten büyüğe, eşitse S_define sırası), DR en sonda. | Arıza enjektörü sensörlerden sonra (P50), FSW'den önce (P60): bozuk ölçüm kontrol çevrimine girer. |
+| **ICG ne görür?** | `double value[CH_COUNT]` (enum boyutlu dizi) ICG'den geçti; `constexpr` meta tablosu `ICG: (No)` ile gizlendi. PURPOSE alanında iç içe parantez ve ASCII dışı karakterden kaçındık. | Trick'in okuyacağı üyeler düz tip/dizi + `/* (birim) */`; yardımcı tipler (`Vec3`, `Quat`, `Mat3`) `ICG: (No)` başlıklarda. |
+| **Trick derlemesi bellek ister** | `make -j12` ICG'nin clang/LLVM derlemesinde OOM → cc1plus öldürüldü. | Dockerfile `MAKE_JOBS=4` (RAM < 16 GB: 2). |
+| **`--no-install-recommends`** | `pkg-config` gelmedi → `configure: error`. | Trick CI'ın bağımlılık listesi kaynak alındı, eksik paketler açıkça eklendi. |
+| **Locale** | Konteyner POSIX locale'inde Python `open()` ASCII okur → Türkçe yorumlu `telemetry_dr.py` `exec` edilirken `UnicodeDecodeError`, sim "Input Processor error" ile durdu. | İmajda `LANG=C.UTF-8`; input dosyaları `encoding="utf-8"` ile açar. |
+| **DR alias** | `add_variable("tlm.bus.value[3]", "adcs.mag_x")` → CSV başlığı kanal adı; birimler `.header`'da. | `telemetry_dr.py` `channels.yaml`'dan üretilir; elle değişken eklenmez. |
+| **trick-CP çıktıları** | `build/`, `S_source.*`, `DP_Product/`, `trick.zip`, `RUN_*/log_*` her derleme/koşuda oluşur. | Hepsi `.gitignore`'da; `DP_Product` bir kez yanlışlıkla commit'e girmişti. |
+
+### Kontrol soruları (Furkan cevaplayacak — issue #5)
+1. Aynı adımda P30 ile P60 hangi sırayla çalışır, DR ne zaman kaydeder?
+2. Bir değişkeni DR'a nasıl eklersin; SatOOD'da neden elle eklemiyoruz?
+3. Neden modelleri Trick'siz test ediyoruz — hangi hatayı Trick'li testte ayırt etmek zor olurdu?
