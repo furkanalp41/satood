@@ -41,10 +41,10 @@ lint:
 	uv run ruff check .
 
 codegen:          ## channels.yaml/faults.yaml -> üretilmiş dosyalar
-	python3 scripts/gen_channels.py
+	uv run python scripts/gen_channels.py
 
 tasks:            ## planning/tasks.yaml -> docs/TASKS.md
-	python3 scripts/render_tasks.py
+	uv run python scripts/render_tasks.py
 
 prompts:          ## eksik görev prompt'larını (stub) üret
 	uv run python scripts/render_prompts.py
@@ -59,4 +59,4 @@ mock:             ## data/mock sahte veri kümesi
 	uv run python -m satood.mock --out data/mock --nominal 20 --faulty 60
 
 check: lint test-py test-cpp  ## CI'nın yerel karşılığı
-	python3 scripts/gen_channels.py --check
+	uv run python scripts/gen_channels.py --check
