@@ -63,3 +63,15 @@ Yedek: IEEE Aerospace 2028 (IEEE formatı; tarihler duyurulunca) veya IAC 2027 (
   raporu için IEEE formatlı bir sürüm (aynı içerik, IEEEtran iskeleti hazır) ayrıca üretilebilir ya da
   yedek olarak IEEE Aerospace 2028 hedeflenir; danışman/fon kurumu gerekliliği teyit edilmeli.
 - SİU'ya aynı içerik eşzamanlı gönderilemez (SİU kuralı); ayrı, dar kapsamlı bir bildiri haftalık senkronda değerlendirilir.
+
+## ADR-009 — İletişim (verici) faydalı yük modelinin parçası (T17)
+**Durum:** Kabul (2026-10-25; PR #50 incelemesinde Büşra'nın sorusu üzerine)
+**Bağlam:** `LOAD_COMMS` ve `com.tx_on` için üretici tanımlı değildi. Seçenekler: FSW (T18) karar verip
+`ModeCommand`'a koysun, ya da faydalı yük modeli (T17) sahiplensin.
+**Karar:** T17 "faydalı yük + iletişim" modeli; yer istasyonu geçiş takvimi (params), verici açık/kapalı,
+`demand.power[LOAD_COMMS]`, `com.tx_on` kanalı ve tampon boşaltma tek modelde. FSW yalnız mod üzerinden kısıtlar:
+`ModeCommand.mode == MODE_SAFE` iken verici kapalı.
+**Gerekçe:** downlink tamponu boşaltır (veri tamponu T17'de) → aynı modelde tutarlı; T18 8. haftada gelirken T17
+3. haftada başlayabilir (FSW'ye bağımlılık yok); T17 talimatı downlink ve 4 W iletişim gücünü zaten içeriyordu.
+**Sonuç:** `PayloadRequest.downlink_window` FSW için bilgidir (verici kararı değil). İleride SAFE'te düşük güçlü
+işaret (beacon) istenirse T17'de bir parametreyle eklenir.
