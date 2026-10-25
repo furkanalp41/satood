@@ -69,9 +69,9 @@ tasks:
   - {id: T16, phase: F1, owner: busra, weight: medium, days: 5, title: "Isıl düğüm modeli (10 düğüm) + termostatlı ısıtıcı",
      area: sim, deps: [T10],
      desc: "SIM-08; kararlı-hal analitik karşılaştırma (tek düğüm radyatör); ısıtıcı-takılı ve kaplama kancaları."}
-  - {id: T17, phase: F1, owner: busra, weight: light, days: 3, title: "Faydalı yük: takvim, güç/ısı, veri tamponu, downlink",
+  - {id: T17, phase: F1, owner: busra, weight: light, days: 3, title: "Faydalı yük + iletişim: takvim, güç/ısı, veri tamponu, downlink",
      area: sim, deps: [T10],
-     desc: "SIM-09; latch-up kancası."}
+     desc: "SIM-09; latch-up kancası; iletişim (LOAD_COMMS, com.tx_on) bu modelde (ADR-009)."}
   - {id: T18, phase: F1, owner: furkan, weight: medium, days: 3, title: "FSW mod yöneticisi (NOMINAL_SUN/IMAGING/SAFE)",
      area: sim, deps: [T14, T15, T17],
      desc: "SIM-10; histerezisli geçişler; onboard kaba limit kontrolü."}
@@ -161,3 +161,7 @@ tasks:
      area: paper, deps: [T60, T61]}
   - {id: T63, phase: F6, owner: furkan, weight: light, days: 2, title: "Açık kaynak sürüm: public repo, v1.0, Zenodo DOI",
      area: infra, deps: [T62]}
+  # PHM 2027 özeti — ADR-008. Faz F6'ya ait ama tarih erken: görev kendi hafta aralığını taşır.
+  - {id: T64, phase: F6, owner: both, weight: light, days: 1, title: "PHM 2027 özeti (≤300 kelime)",
+     area: paper, deps: [T03, T06], weeks: [4, 5], due: 2026-11-29,
+     desc: "PHM Society 2027 özet gönderimi: araştırma sorusu, yöntem (simülatör + 12 aile + LOFO + Gap/RelRob), beklenen katkılar. Sonuç rakamı yok."}

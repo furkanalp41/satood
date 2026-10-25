@@ -61,9 +61,12 @@ Zenodo DOI (F).
 - **Çarşamba:** PR inceleme günü (bekleyen PR 48 saati geçmez).
 - **Her kilometre taşında:** çıkış ölçütü kontrol listesi, `v0.x` etiketi.
 
-## Hedef konferans adayları (T06'da doğrulanacak)
-| Konferans | Neden | Not |
+## Hedef konferans — PHM Society 2027 (ADR-008)
+| Tarih | Ne | Görev |
 |---|---|---|
-| IEEE SIU 2027 | IEEE formatı, Türkçe bildiri kabul eder, yurt içi | Gönderim genelde kış başı — sıkı |
-| RAST 2027 (Recent Advances in Space Technologies) | IEEE, uzay odaklı, İstanbul | İki yılda bir; tarih kontrolü |
-| IEEE Aerospace Conference 2028 | Uzay sistemleri FDIR topluluğu | Özet gönderimi genelde yaz |
+| **29.11.2026** | Özet gönderimi (≤300 kelime) | T64 (Furkan + Büşra) |
+| 13.12.2026 | Özet bildirimi | — |
+| **18.04.2027** | Tam bildiri (plan: 11.04.2027'de hazır) | T60–T62 |
+| 27–29.09.2027 | Konferans, Long Beach | — |
+
+Yedek: IEEE Aerospace 2028 / IAC 2027. Ayrıntı ve kaynaklar: [`docs/notes/VENUES.md`](notes/VENUES.md).

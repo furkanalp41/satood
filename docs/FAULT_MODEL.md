@@ -9,7 +9,7 @@ Makine-okunur karşılığı: [`configs/faults.yaml`](../configs/faults.yaml), [
 | Kod | Aile | Profil | Şiddet `s` | Tipik hedefler |
 |---|---|---|---|---|
 | S1 | `bias` | adım | 1 – 8 σ | gyro, mag, güneş sensörü, sıcaklık sensörleri, bus gerilim/akım |
-| S2 | `drift` | rampa | 0.5 – 4 σ / 600 s | gyro, sıcaklık, SoC tahmini |
+| S2 | `drift` | rampa | 0.5 – 4 σ / 600 s | gyro, sıcaklık, batarya akımı (→ coulomb sayacı üzerinden SoC tahminine birikerek yayılır) |
 | S3 | `stuck` | dondurma | süre 300 – 3000 s | her sensör |
 | S4 | `noise` | ek gürültü | 1 – 6 σ | gyro, mag, panel akımları |
 | S5 | `scale` | kazanç | ±%5 – ±%40 | gyro, mag, akım sensörleri |

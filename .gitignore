@@ -15,6 +15,7 @@ sim/RUN_*/*.header
 sim/RUN_*/*.csv
 sim/RUN_*/send_hs
 sim/RUN_*/varserver_log
+sim/RUN_*/run.log
 sim/RUN_*/MONTE_*
 # python
 .venv/

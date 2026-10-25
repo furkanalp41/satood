@@ -20,11 +20,20 @@ image:            ## Trick Docker imajını kaynaktan derle (pull çalışmazsa)
 shell:            ## Trick imajında etkileşimli kabuk
 	$(DOCKER_RUN) bash
 
-sim:              ## Trick simülasyonunu derle (Docker)
-	$(DOCKER_EXEC) trick-CP
+# Trick, kütüphane bağımlılık listesini sim/build içinde önbelleğe alır; dal değişince (yeni model .hh/.cpp)
+# liste güncellenmeyip link hatası (undefined reference) verebilir. S_define veya model başlıkları son
+# derlemeden beri değiştiyse önce temiz derleme yapılır.
+SIM_STAMP = sim/build/.satood_stamp
 
-run-nominal: sim  ## RUN_nominal koşusu
-	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_nominal/input.py'
+sim:              ## Trick simülasyonunu derle (Docker; S_define/başlık değişince otomatik temiz derleme)
+	@stamp=$$(cat sim/S_define $$(find sim/models -name '*.hh' | sort) | sha256sum | cut -c1-16); \
+	if [ -d sim/build ] && [ "$$(cat $(SIM_STAMP) 2>/dev/null)" != "$$stamp" ]; then \
+		echo "S_define/model başlıkları değişti -> temiz Trick derlemesi"; $(MAKE) --no-print-directory sim-clean; fi; \
+	$(DOCKER_EXEC) trick-CP && echo $$stamp > $(SIM_STAMP)
+
+run-nominal: sim  ## RUN_nominal koşusu + duman testi (zaman semantiği, şema, yörünge)
+	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_nominal/input.py > RUN_nominal/run.log 2>&1 || (tail -30 RUN_nominal/run.log; exit 1)'
+	uv run python scripts/sim_smoke_check.py
 
 sim-clean:
 	$(DOCKER_EXEC) bash -c 'trick-CP -c 2>/dev/null; rm -rf build S_main_*.exe S_source.* makefile .S_library_* trick.zip RUN_*/log_* RUN_*/S_* RUN_*/*.header'
@@ -41,10 +50,10 @@ lint:
 	uv run ruff check .
 
 codegen:          ## channels.yaml/faults.yaml -> üretilmiş dosyalar
-	python3 scripts/gen_channels.py
+	uv run python scripts/gen_channels.py
 
 tasks:            ## planning/tasks.yaml -> docs/TASKS.md
-	python3 scripts/render_tasks.py
+	uv run python scripts/render_tasks.py
 
 prompts:          ## eksik görev prompt'larını (stub) üret
 	uv run python scripts/render_prompts.py
@@ -59,4 +68,4 @@ mock:             ## data/mock sahte veri kümesi
 	uv run python -m satood.mock --out data/mock --nominal 20 --faulty 60
 
 check: lint test-py test-cpp  ## CI'nın yerel karşılığı
-	python3 scripts/gen_channels.py --check
+	uv run python scripts/gen_channels.py --check

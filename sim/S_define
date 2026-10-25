@@ -1,5 +1,6 @@
 /************************ TRICK HEADER *************************
-PURPOSE: (SatOOD coupled satellite simulation - job phases per docs/ARCHITECTURE.md 4.2)
+PURPOSE: (SatOOD coupled satellite simulation - job phases per docs/ARCHITECTURE.md 4.2,
+          data contracts and timing per docs/INTERFACES.md)
 LIBRARY DEPENDENCIES: ()
 *************************************************************/
 #define TRICK_NO_MONTE_CARLO
@@ -9,13 +10,33 @@ LIBRARY DEPENDENCIES: ()
 #define TRICK_NO_ZEROCONF
 #include "sim_objects/default_trick_sys.sm"
 
+##include "common/include/interfaces.hh"
 ##include "environment/include/Orbit.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
-//   P10 env  | P20 faults.component | P30 adcs/thermal/eps propagate | P40 sensors
-//   P50 faults.sensor | P60 fsw | P70 payload | P80 telemetry pack
+//   P10 env  | P20 faults.component | P30 adcs -> eps -> thermal propagate (S_define order)
+//   P40 sensors | P50 faults.sensor | P60 fsw | P70 payload | P80 telemetry pack
 // Rates: ADCS/sensors/FSW 0.1 s; orbit/EPS/thermal/payload/telemetry 1.0 s.
+// Timing (INTERFACES.md): propagate jobs start at t = dt and integrate [t - dt, t];
+// instantaneous jobs start at t = 0. DR at time t records the state at time t.
+
+// Shared inter-subsystem signals. Each struct has exactly one producer (INTERFACES.md);
+// models receive them as job arguments, e.g. eps.step(1.0, sig.env, sig.att, ...).
+class SignalsSimObject : public Trick::SimObject {
+public:
+    EnvironmentOut env;
+    AttitudeState att;
+    PowerDemand demand;
+    PowerState power;
+    ThermalState thermal;
+    ComponentFaults faults;
+    PayloadRequest payload_req;
+    ModeCommand cmd;
+    MeasurementFrame meas;
+
+    SignalsSimObject() {}
+};
 
 class EnvSimObject : public Trick::SimObject {
 public:
@@ -23,12 +44,18 @@ public:
 
     EnvSimObject() {
         ("initialization") orbit.init();
-        P10 (1.0, "scheduled") orbit.step(1.0);
+        P10 (1.0, 1.0, "scheduled") orbit.step(1.0);
+        // TODO(T11): Environment (orbit + sun + eclipse + B field) filling sig.env, also at init.
     }
 };
 
-// TODO(T12-T18): AdcsSimObject, EpsSimObject, ThermalSimObject, PayloadSimObject, FswSimObject
-// TODO(T20):     FaultsSimObject (apply_component P20, apply_sensor P50)
+// TODO(T12-T14): AdcsSimObject     P30 (0.1, 0.1) dynamics; P40 (0.1) sensors; P60 (0.1) fsw
+// TODO(T15):     EpsSimObject      P30 (1.0, 1.0) eps.step(1.0, sig.env, sig.att, sig.demand,
+//                                  sig.thermal, sig.faults, sig.power); P40 (1.0) eps sensors -> sig.meas
+// TODO(T16):     ThermalSimObject  P30 (1.0, 1.0) thermal.step(...); P40 (1.0) sensors -> sig.meas
+// TODO(T17):     PayloadSimObject  P70 (1.0) payload.step(sig.cmd, ...) -> sig.payload_req, sig.demand
+// TODO(T18):     FswSimObject      P60 (0.1) mode manager -> sig.cmd
+// TODO(T20):     FaultsSimObject   P20 (1.0) apply_component -> sig.faults; P50 (0.1) apply_sensor -> sig.meas
 
 class TelemetrySimObject : public Trick::SimObject {
 public:
@@ -36,9 +63,10 @@ public:
 
     TelemetrySimObject() {
         ("initialization") bus.clear();
-        // TODO(T19): P80 (1.0, "scheduled") pack(...) from all subsystems
+        // TODO(T19): P80 (1.0) pack(sig.meas, labels) from t = 0
     }
 };
 
+SignalsSimObject sig;
 EnvSimObject env;
 TelemetrySimObject tlm;

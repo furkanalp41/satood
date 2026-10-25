@@ -48,3 +48,30 @@ yazılır. Bileşen arızalarında oransal parametre değişimi.
 **Durum:** Kabul (2026-10-22)
 **Karar:** Yayın öncesi bulguların erken ifşasını önlemek için GitHub deposu private başlar;
 bildiri gönderimi / v1.0 etiketinde public yapılır (`gh repo edit --visibility public`).
+
+## ADR-008 — Hedef konferans: PHM Society 2027
+**Durum:** Kabul (2026-10-24, Furkan; öneri: Büşra, T06 / PR #49)
+**Bağlam:** Adaylar `docs/notes/VENUES.md`'de resmî kaynaklarla karşılaştırıldı. RAST'ın 2027 baskısı yok,
+IEEE Aerospace 2027 kapandı, SİU 2027 (1 Şub 2027) mevcut planla yetişmiyor.
+**Karar:** 1. tercih **PHM Society Annual Conference 2027** (27–29 Eyl 2027, Long Beach): özet
+**29 Kas 2026** (görev T64), tam bildiri **18 Nis 2027** — F5/F6 takvimi kaymaz (bildiri planda 11 Nis).
+Yedek: IEEE Aerospace 2028 (IEEE formatı; tarihler duyurulunca) veya IAC 2027 (özet 28 Şub 2027).
+**Sonuçlar:**
+- PHM şablonu IEEEtran değil (PHM LaTeX sınıfı, APA atıf). Bölüm yapısı korunur; T60/T61 başında
+  `paper/` PHM şablonuna geçirilir, `refs.bib` aynen kullanılır.
+- ⚠️ Proje önerisi çıktıyı "IEEE formatında bildiri" olarak tanımlıyor. PHM kabul edilirse proje
+  raporu için IEEE formatlı bir sürüm (aynı içerik, IEEEtran iskeleti hazır) ayrıca üretilebilir ya da
+  yedek olarak IEEE Aerospace 2028 hedeflenir; danışman/fon kurumu gerekliliği teyit edilmeli.
+- SİU'ya aynı içerik eşzamanlı gönderilemez (SİU kuralı); ayrı, dar kapsamlı bir bildiri haftalık senkronda değerlendirilir.
+
+## ADR-009 — İletişim (verici) faydalı yük modelinin parçası (T17)
+**Durum:** Kabul (2026-10-25; PR #50 incelemesinde Büşra'nın sorusu üzerine)
+**Bağlam:** `LOAD_COMMS` ve `com.tx_on` için üretici tanımlı değildi. Seçenekler: FSW (T18) karar verip
+`ModeCommand`'a koysun, ya da faydalı yük modeli (T17) sahiplensin.
+**Karar:** T17 "faydalı yük + iletişim" modeli; yer istasyonu geçiş takvimi (params), verici açık/kapalı,
+`demand.power[LOAD_COMMS]`, `com.tx_on` kanalı ve tampon boşaltma tek modelde. FSW yalnız mod üzerinden kısıtlar:
+`ModeCommand.mode == MODE_SAFE` iken verici kapalı.
+**Gerekçe:** downlink tamponu boşaltır (veri tamponu T17'de) → aynı modelde tutarlı; T18 8. haftada gelirken T17
+3. haftada başlayabilir (FSW'ye bağımlılık yok); T17 talimatı downlink ve 4 W iletişim gücünü zaten içeriyordu.
+**Sonuç:** `PayloadRequest.downlink_window` FSW için bilgidir (verici kararı değil). İleride SAFE'te düşük güçlü
+işaret (beacon) istenirse T17'de bir parametreyle eklenir.

@@ -70,8 +70,10 @@ def main() -> None:
             who = " + ".join(people[o]["name"] for o in owners(t))
             deps = ", ".join(t.get("deps") or []) or "—"
             status = {"started": "▶ başladı", "done": "✅"}.get(t.get("status", ""), "⏳")
+            when = f" · Hafta {t['weeks'][0]}–{t['weeks'][1]}" if t.get("weeks") else ""
+            when += f" · **son tarih {t['due']:%d.%m.%Y}**" if t.get("due") else ""
             out.append(
-                f"| {t['id']} | **{t['title']}**<br/><sub>{t.get('desc', '')}</sub> | {who} "
+                f"| {t['id']} | **{t['title']}**{when}<br/><sub>{t.get('desc', '')}</sub> | {who} "
                 f"| {WEIGHT[t['weight']]} | {t['days']} | {deps} | {status} |"
             )
         out.append("")

@@ -74,14 +74,15 @@ def github_state() -> tuple[set[str], dict[str, int], dict[str, str]]:
     prs: dict[str, str] = {}
     raw = sh(["gh", "issue", "list", "--state", "all", "--limit", "300", "--json", "number,title,state"])
     for i in json.loads(raw) if raw else []:
-        m = re.match(r"\[(T\d+[a-z]?)\]", i["title"])
+        m = re.match(r"\[(T\d+[a-z]?)\]", i["title"], re.IGNORECASE)
         if m:
-            numbers[m.group(1)] = i["number"]
+            numbers[m.group(1).upper()] = i["number"]
             if i["state"] == "CLOSED":
-                closed.add(m.group(1))
-    raw = sh(["gh", "pr", "list", "--state", "open", "--json", "headRefName,url"])
+                closed.add(m.group(1).upper())
+    # Görev kimliği dal adında (feat/T15-...) veya kişisel dallarda PR başlığında (feat(T15): ...) aranır.
+    raw = sh(["gh", "pr", "list", "--state", "open", "--json", "headRefName,title,url"])
     for p in json.loads(raw) if raw else []:
-        for tid in TASK_RE.findall(p["headRefName"]):
+        for tid in TASK_RE.findall(p["headRefName"] + " " + p["title"]):
             prs[tid.upper()] = p["url"]
     return closed, numbers, prs
 
@@ -104,23 +105,26 @@ def evaluate(plan: dict, who: str | None, online: bool = True) -> dict:
     branches = local_branches()
     phases = {p["id"]: p for p in plan["phases"]}
     week = current_week(plan)
-    done = {t["id"] for t in plan["tasks"] if t.get("status") == "done"} | closed
+    # Tüm eşleştirmeler büyük harfle (T1A ve T21a gibi kimlikler için)
+    done = {t["id"].upper() for t in plan["tasks"] if t.get("status") == "done"} | closed
     rows = []
     for order, t in enumerate(plan["tasks"]):
         owners = list(plan["people"]) if t["owner"] == "both" else [t["owner"]]
         if who and who not in owners:
             continue
         ph = phases[t["phase"]]
-        missing = [d for d in (t.get("deps") or []) if d not in done]
-        if t["id"] in done:
+        weeks = t.get("weeks") or ph["weeks"]  # görev kendi aralığını taşıyabilir (ör. erken son tarih)
+        key = t["id"].upper()
+        missing = [d for d in (t.get("deps") or []) if d.upper() not in done]
+        if key in done:
             state = "done"
-        elif t["id"] in prs:
+        elif key in prs:
             state = "in_review"
-        elif t["id"] in branches or t.get("status") == "started":
+        elif key in branches or t.get("status") == "started":
             state = "in_progress"
         elif missing:
             state = "blocked"
-        elif ph["weeks"][0] > week:
+        elif weeks[0] > week:
             state = "later"
         else:
             state = "ready"
@@ -130,11 +134,12 @@ def evaluate(plan: dict, who: str | None, online: bool = True) -> dict:
             m = re.search(r"^detail:\s*(\w+)", prompt.read_text(encoding="utf-8"), re.M)
             detail = m.group(1) if m else "full"
         rows.append({
-            "id": t["id"], "title": t["title"], "phase": t["phase"], "weeks": ph["weeks"], "weight": t["weight"],
-            "days": t["days"], "state": state, "missing_deps": missing, "issue": numbers.get(t["id"]),
-            "pr": prs.get(t["id"]), "branch": branches.get(t["id"]), "owners": owners,
+            "id": t["id"], "title": t["title"], "phase": t["phase"], "weeks": weeks, "weight": t["weight"],
+            "due": str(t["due"]) if t.get("due") else None,
+            "days": t["days"], "state": state, "missing_deps": missing, "issue": numbers.get(key),
+            "pr": prs.get(key), "branch": branches.get(key), "owners": owners,
             "prompt": str(prompt.relative_to(ROOT)), "prompt_detail": detail, "order": order,
-            "this_week": ph["weeks"][0] <= week <= ph["weeks"][1],
+            "this_week": weeks[0] <= week <= weeks[1],
         })
     return {"week": week, "rows": rows}
 
@@ -144,7 +149,8 @@ def pick(rows: list[dict], task: str | None) -> dict | None:
         return next((r for r in rows if r["id"].upper() == task.upper()), None)
     rank = {"in_progress": 0, "ready": 1}
     cands = [r for r in rows if r["state"] in rank]
-    return min(cands, key=lambda r: (rank[r["state"]], r["order"])) if cands else None
+    # Sürenler önce; hazır olanlar arasında son tarihi yakın olan öne geçer.
+    return min(cands, key=lambda r: (rank[r["state"]], r["due"] or "9999", r["order"])) if cands else None
 
 
 STATE_TR = {"done": "✅ bitti", "in_review": "🔍 PR'da", "in_progress": "▶ sürüyor", "ready": "🟢 hazır",
@@ -154,7 +160,8 @@ STATE_TR = {"done": "✅ bitti", "in_review": "🔍 PR'da", "in_progress": "▶ 
 def fmt_row(r: dict) -> str:
     extra = f" (bekliyor: {', '.join(r['missing_deps'])})" if r["state"] == "blocked" else ""
     issue = f" #{r['issue']}" if r["issue"] else ""
-    return f"- {r['id']}{issue} {r['title']} — {STATE_TR[r['state']]}{extra}"
+    due = f" · son tarih {r['due']}" if r.get("due") and r["state"] != "done" else ""
+    return f"- {r['id']}{issue} {r['title']} — {STATE_TR[r['state']]}{extra}{due}"
 
 
 def cmd_brief(plan: dict) -> None:
