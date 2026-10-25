@@ -13,6 +13,7 @@ LIBRARY DEPENDENCIES: ()
 ##include "common/include/interfaces.hh"
 ##include "environment/include/Environment.hh"
 ##include "adcs/include/AdcsDynamics.hh"
+##include "payload/include/Payload.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
