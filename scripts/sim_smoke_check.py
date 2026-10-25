@@ -6,9 +6,13 @@ Kontroller:
   2. Zaman semantiği (INTERFACES.md): t=0 kaydı başlangıç durumunu gösterir (ilk adımdan SONRASINI değil).
   3. Yörünge akıl sağlığı: yarıçap ve çıkan düğüm aralığı J2'li dairesel yörüngeyle tutarlı.
   4. Çevre (T11, SIM-03): tutulma oranı ortalama β için analitik silindirik gölge ±%2; |B| 20–55 µT.
-  5. ADCS (T12): |q| = 1; açısal impuls teoremi ΔH_i = ∫ τ_i dt; komutsuz tekerler gövdeye kilitli; boşta güç.
+  5. ADCS (T12): |q| = 1; açısal impuls teoremi ΔH_i = ∫ τ_i dt (model içi RK4 impulsu); teker hızı sınırda;
+     ADCS gücü boşta ile tam yük arasında.
   6. ADCS sensörleri (T13): telemetride gyro − (ω + bias) gürültüsü ≈ ARW/√0.1; sun_valid = 1 − tutulma;
      |B_m| 20–55 µT; takometre ≈ gerçek hız.
+  7. ADCS FSW (T14): SIM-04 — başlangıçtan 600 s içinde gerçek hata < 1°'ye yakınsar. Sürekli rejim (ilk 600 s ve
+     tutulma çıkışı sonrası 300 s hariç, güneşte): medyan < 0.6°, p99 < 4° (güneş–B geometrisiyle sınırlı,
+     ≈ δ_mag / sin θ — docs/notes/ADCS_FSW.md); koşu boyunca (tutulma dahil) gerçek ve kestirim hatası < 6°.
 """
 
 from __future__ import annotations
@@ -71,27 +75,48 @@ def main() -> None:
 
     adcs = read("adcs")
     q = adcs[[f"adcs.dyn.q_b_i[{i}]" for i in range(4)]].to_numpy()
-    tau_b = adcs[[f"adcs.dyn.torque_ext[{i}]" for i in range(3)]].to_numpy()
     h_i = adcs[[f"adcs.dyn.h_inertial[{i}]" for i in range(3)]].to_numpy()
+    imp_i = adcs[[f"adcs.dyn.impulse_inertial[{i}]" for i in range(3)]].to_numpy()
     if np.abs(np.linalg.norm(q, axis=1) - 1.0).max() > 1e-9:
         errors.append("ADCS kuaterniyonu birim değil")
-    w, x, y, z = q.T  # gövde -> inertial (aktif) dönüş: v_i = R(q) v_b
-    rot = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
-                    [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
-                    [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]]).transpose(2, 0, 1)
-    tau_i = np.einsum("nij,nj->ni", rot, tau_b)
-    dt = np.diff(adcs["sys.exec.out.time"].to_numpy())[:, None]
-    impulse = (0.5 * (tau_i[1:] + tau_i[:-1]) * dt).sum(axis=0)
+    # Açısal impuls teoremi: ΔH_i = ∫ τ_i dt. Dış impuls model içinde aynı RK4 ile entegre edilir (MTQ torku
+    # 10 Hz'te değiştiği için 1 Hz kayıttan trapez entegrasyonu artık yeterince doğru değil).
     dh = h_i[-1] - h_i[0]
-    if np.linalg.norm(dh - impulse) > 0.05 * np.linalg.norm(impulse) + 1e-10:
+    impulse = imp_i[-1] - imp_i[0]
+    if np.linalg.norm(dh - impulse) > 1e-5 * max(np.linalg.norm(impulse), 1e-12):
         errors.append(f"açısal impuls teoremi tutmuyor: ΔH={dh}, ∫τ dt={impulse}")
     wheels = adcs[[f"adcs.dyn.wheel_speed[{i}]" for i in range(3)]].to_numpy()
-    # Komutsuz teker yatak sürtünmesiyle gövdeye kilitlenir (zaman sabiti I_w*eps/c_c ~ 8 s); gövdeye göre hız
-    # yalnız gövde ivmesinin ~8 s'lik gecikmesi kadardır (~1e-5 rad/s).
-    if np.abs(wheels).max() > 1e-3:
-        errors.append(f"komutsuz tekerler gövdeye kilitlenmedi: max|Ω| = {np.abs(wheels).max():.2e} rad/s")
-    if abs(adcs["adcs_power"].iloc[-1] - (7.4 * 3 * 0.03 + 0.4)) > 1e-9:
-        errors.append(f"ADCS boşta güç talebi {adcs['adcs_power'].iloc[-1]:.4f} W, beklenen 1.066 W")
+    # Teker hızı sınırı 628.3 rad/s; motor torku adım başında kesildiği için en fazla τ_max·dt/I_w ≈ 6 rad/s aşım.
+    if np.abs(wheels).max() > 628.3 + 6.5:
+        errors.append(f"teker hızı sınırı aşıldı: max|Ω| = {np.abs(wheels).max():.1f} rad/s")
+    idle, full = 7.4 * 3 * 0.03 + 0.4, 7.4 * 3 * (0.03 + 1e-3 / 4e-3) + 0.4 + 3 * 0.2
+    p_adcs = adcs["adcs_power"].to_numpy()
+    if p_adcs.min() < idle - 1e-9 or p_adcs.max() > full + 1e-9:
+        errors.append(f"ADCS gücü {p_adcs.min():.3f}–{p_adcs.max():.3f} W, sınırlar {idle:.3f}–{full:.3f} W")
+
+    # --- T14: kapalı çevrim yönelim başarımı (gerçek hata = gerçek q ile FSW hedefi arası) ---
+    def angle_deg(q1, q2):
+        return np.degrees(2 * np.arccos(np.clip(np.abs((q1 * q2).sum(axis=1)), 0, 1)))
+    q_ref = adcs[[f"adcs.fsw.q_ref[{i}]" for i in range(4)]].to_numpy()
+    q_est = adcs[[f"adcs.fsw.q_est[{i}]" for i in range(4)]].to_numpy()
+    t_a = adcs["sys.exec.out.time"].to_numpy()
+    ecl_a = orb.set_index("sys.exec.out.time")["sig.env.eclipse"].reindex(t_a, method="ffill").to_numpy()
+    exit_t = t_a[1:][(ecl_a[:-1] == 1) & (ecl_a[1:] == 0)]
+    recovering = np.zeros_like(t_a, dtype=bool)
+    for te in exit_t:
+        recovering |= (t_a >= te) & (t_a < te + 300.0)
+    true_err, est_err = angle_deg(q, q_ref), angle_deg(q, q_est)
+    settled = t_a >= 600.0
+    sunlit = settled & (ecl_a == 0) & ~recovering
+    p50_sun, p99_sun = np.percentile(true_err[sunlit], 50), np.percentile(true_err[sunlit], 99)
+    t_conv = t_a[np.argmax(true_err < 1.0)] if (true_err < 1.0).any() else np.inf
+    if t_conv > 600.0:
+        errors.append(f"SIM-04: gerçek yönelim hatası 600 s içinde 1°'ye inmedi (ilk <1°: {t_conv} s)")
+    if p50_sun > 0.6 or p99_sun > 4.0:
+        errors.append(f"güneşte sürekli rejim hatası medyan {p50_sun:.2f}° / p99 {p99_sun:.2f}° (sınır 0.6° / 4°)")
+    if true_err[settled].max() > 6.0 or est_err[settled].max() > 6.0:
+        errors.append(f"yönelim/kestirim hatası sınırsız: max {true_err[settled].max():.2f}° / "
+                      f"{est_err[settled].max():.2f}°")
     w_max = np.linalg.norm(adcs[[f"adcs.dyn.w_b[{i}]" for i in range(3)]].to_numpy(), axis=1).max()
 
     # --- T13: telemetry ADCS channels vs truth (both 1 Hz, same timestamps) ---
@@ -125,7 +150,11 @@ def main() -> None:
           f"  ADCS: |ΔH|={np.linalg.norm(dh):.3e} N·m·s vs |∫τ dt|={np.linalg.norm(impulse):.3e} "
           f"(fark {np.linalg.norm(dh - impulse) / max(np.linalg.norm(impulse), 1e-30):.2%}), max|ω|={w_max:.2e} rad/s\n"
           f"  Sensörler: gyro gürültü std/ARW={resid.std(axis=0).mean() / arw_sigma:.3f}, sun_valid=1−tutulma ✓, "
-          f"|B_m| {b_meas.min() * 1e6:.1f}–{b_meas.max() * 1e6:.1f} µT, tako std {tach.std():.3f} rad/s")
+          f"|B_m| {b_meas.min() * 1e6:.1f}–{b_meas.max() * 1e6:.1f} µT, tako std {tach.std():.3f} rad/s\n"
+          f"  FSW: SIM-04 <1° @ {t_conv:.0f} s; güneşte medyan {p50_sun:.2f}° p99 {p99_sun:.2f}°, "
+          f"tutulmada max {true_err[settled & (ecl_a == 1)].max():.2f}°, "
+          f"kestirim max {est_err[settled].max():.2f}°, max|Ω| {np.abs(wheels).max():.0f} rad/s, "
+          f"ADCS gücü {p_adcs.min():.2f}–{p_adcs.max():.2f} W")
 
 
 if __name__ == "__main__":
