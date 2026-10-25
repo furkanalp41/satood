@@ -7,8 +7,22 @@ Bu dosya ile `interfaces.hh` **birlikte** değişir; arayüz değişikliği diğ
 ## 1. Kurallar
 
 1. **Tek üretici:** her yapıyı yalnızca bir alt sistem yazar; diğerleri `const &` olarak okur. Yapılar
-   `S_define`'daki `sig` sim object'inde yaşar ve job argümanı olarak geçirilir
-   (ör. `eps.step(1.0, sig.env, sig.att, sig.demand, sig.thermal, sig.faults, sig.power)`).
+   `S_define`'daki `sig` sim object'inde yaşar. Bir modelin sim object'i bunlara **işaretçi** tutar
+   (`/* ** */` ile Trick'ten gizli), işaretçiler `create_connections()` içinde bağlanır, job'a `*işaretçi`
+   olarak geçirilir — `EnvSimObject` / `AdcsSimObject` bu desenin örnekleridir:
+   ```cpp
+   class EpsSimObject : public Trick::SimObject {
+   public:
+       Eps eps;
+       const EnvironmentOut* env;  /* ** -> sig.env */   // ... diğer girdiler
+       PowerState* power;          /* ** -> sig.power */
+       EpsSimObject() : env(0), power(0) {
+           ("initialization") eps.init(*env, ..., *power);
+           P30 (1.0, 1.0, "scheduled") eps.step(1.0, *env, ..., *power);
+       }
+   };
+   // void create_connections() { eps.env = &sig.env; eps.power = &sig.power; ... }
+   ```
 2. **Nötr varsayılan:** her yapının varsayılan kurucusu nominal/nötr durumu verir. Varsayılan
    `ComponentFaults` hiçbir modeli değiştirmez → arıza enjektörünün yan etkisizliği (FI-07) buna dayanır.
 3. **Birimler SI** (sıcaklık K; telemetri kanalında °C'ye sensör modeli çevirir). Trick'in göreceği
@@ -42,7 +56,10 @@ Bu dosya ile `interfaces.hh` **birlikte** değişir; arayüz değişikliği diğ
 
 ## 3. P30 içindeki sıra ve döngüsel bağlaşım
 
-`S_define` sırası **ADCS → EPS → Isıl**:
+`S_define` sırası **ADCS → EPS → Isıl**. Aynı fazdaki (P30) job'lar sim object'lerin `S_define`'da
+**tanımlanma sırasıyla** koşar: `EpsSimObject` `AdcsSimObject`'ten **sonra**, `ThermalSimObject` `EpsSimObject`'ten
+sonra tanımlanmalı (EPS `sun_b`'yi t anında okusun diye). Farklı hızlar (ADCS 10 Hz, EPS 1 Hz) aynı t anında
+bu sırayla çalışır.
 
 | Okuyan | Okunan | Hangi anın değeri |
 |---|---|---|
@@ -87,6 +104,12 @@ fazlarında). Sensör kanalları, sensörü taşıyan alt sistemindir; sensör o
 | `fsw.mode` | bayrak | FSW mod yöneticisi (T18) |
 
 ### 4.2 `PowerDemand` alan sahipleri
+
+**Semantik (#53 incelemesi):** `PowerDemand.power[i]`, tüketicinin (EPS, 1 Hz) entegre ettiği aralıktaki
+**ortalama güçtür** (W), anlık değer değil. EPS'den hızlı çalışan üretici (ADCS, 10 Hz) son `demand_window`
+(= 1 s) içindeki alt adım güçlerinin ortalamasını yazar; komutlar adım içinde sabit olduğundan bu, [t − 1, t]
+aralığının enerjisini tam verir (`EnergySeenByOneHertzEpsEqualsTrueEnergy` testi). 1 Hz üreticiler kendi
+adımlarının gücünü yazar. Telemetri akımları (`adcs.rw*_current` vb.) "son örnek" olarak kalır.
 
 | Alan | Yazan (görev) | Not |
 |---|---|---|

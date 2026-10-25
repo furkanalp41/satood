@@ -209,10 +209,43 @@ TEST(AdcsDynamics, PowerDemandFollowsWheelTorqueAndMtq) {
     rig.cmd.rw_torque_cmd[RW_2] = d.wheel_torque_max;
     rig.cmd.mtq_dipole_cmd[0] = 0.1;
     rig.step(1);
-    EXPECT_NEAR(rig.demand.power[LOAD_ADCS], idle + v * d.wheel_torque_max / d.wheel_kt + 0.5 * d.mtq_power_max,
-                1e-12);
+    const double loaded = idle + v * d.wheel_torque_max / d.wheel_kt + 0.5 * d.mtq_power_max;
+    EXPECT_NEAR(rig.dyn.power_now, loaded, 1e-12);  // instantaneous: this step
+    rig.step(10);                                    // a full 1 s window at the loaded level
+    EXPECT_NEAR(rig.demand.power[LOAD_ADCS], loaded, 1e-12);
     EXPECT_EQ(rig.demand.power[LOAD_PAYLOAD], 3.0);
     EXPECT_NEAR(rig.dyn.wheel_current[RW_2], d.wheel_idle_current + d.wheel_torque_max / d.wheel_kt, 1e-15);
+}
+
+TEST(AdcsDynamics, PowerDemandIsTheMeanOverTheEpsInterval) {  // review #53 point 1
+    AdcsDynamics d = ideal();
+    Rig rig(d);
+    const double v = rig.power.bus_voltage;
+    const double idle = v * 3 * d.wheel_idle_current + d.electronics_power;
+    const double extra = v * d.wheel_torque_max / d.wheel_kt;
+    for (int k = 0; k < 20; ++k) {  // torque on every other 0.1 s step
+        rig.cmd.rw_torque_cmd[RW_1] = (k % 2 == 0) ? d.wheel_torque_max : 0.0;
+        rig.step(1);
+    }
+    EXPECT_NEAR(rig.demand.power[LOAD_ADCS], idle + 0.5 * extra, 1e-12);
+    EXPECT_NEAR(rig.dyn.power_now, idle, 1e-12);  // the last step alone would mislead EPS
+}
+
+TEST(AdcsDynamics, EnergySeenByOneHertzEpsEqualsTrueEnergy) {
+    AdcsDynamics d = ideal();
+    Rig rig(d);
+    Rng rng(21, Stream::Adcs);
+    double e_true = 0.0, e_eps = 0.0;
+    for (int s = 0; s < 60; ++s) {      // EPS integrates [s, s + 1] with the demand it reads at s + 1
+        for (int k = 0; k < 10; ++k) {  // ADCS commands change every 0.1 s
+            rig.cmd.rw_torque_cmd[RW_3] = rng.uniform(-1e-3, 1e-3);
+            rig.cmd.mtq_dipole_cmd[1] = rng.uniform(-0.2, 0.2);
+            rig.step(1);
+            e_true += rig.dyn.power_now * 0.1;
+        }
+        e_eps += rig.demand.power[LOAD_ADCS] * 1.0;
+    }
+    EXPECT_NEAR(e_eps, e_true, 1e-9 * e_true);
 }
 
 TEST(AdcsDynamics, AttitudeOutputsConsistentWithQuaternion) {

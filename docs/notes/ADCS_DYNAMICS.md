@@ -42,6 +42,15 @@ türev süreksizleşir ve RK4 o anlarda birinci mertebeye düşerdi; bedeli sın
 > Teker/MTQ değerleri belirli bir ürünün datasheet'inden değil, sınıf tipiklerinden seçildi. Veri kümesi
 > üretiminden (T30) önce gerçek bir CubeSat tekeri datasheet'iyle karşılaştırılıp kaynak eklenecek.
 
+**Güç talebi** (`PowerDemand.power[LOAD_ADCS]`): EPS'nin 1 Hz'te entegre ettiği aralığın ortalaması — son
+`demand_window` = 1 s içindeki 10 alt adımın gücünün ortalaması (#53 incelemesi; INTERFACES §4.2). Anlık güç
+`power_now`'da. Böylece teker torku 10 Hz'te değişse de batarya enerjisi ve coulomb sayacı yanlılaşmaz.
+
+**Güç modelinin sınırlamaları (bildiri):** teker gücü `V_bus·(I_idle + |τ|/k_t)` hızdan bağımsızdır ve
+rejeneratif frenleme yoktur; gerçek mekanik güç `τ·Ω` en fazla ~0,63 W iken model tam torkta ~1,85 W/teker verir
+(muhafazakâr). MTQ gücü dipolle doğrusaldır (gerçek bobinde `I²R ∝ m²`). Olumlu yan etkisi: C3 sürtünme arızası
+teker akımını artırır ve `eps.adcs_current`'a yayılır — istenen alt sistemler arası yayılım.
+
 İhmaller (bildiride belirtilecek): aerodinamik ve güneş basıncı torkları, yakıt/esneklik, teker dengesizliği
 ve titreşim, MTQ'nun bobin dinamiği (dipol anlık), motor elektriksel dinamiği.
 

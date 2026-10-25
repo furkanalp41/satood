@@ -34,10 +34,12 @@ AdcsDynamics::AdcsDynamics()
       wheel_axis{{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}},
       wheel_inertia(1.6e-5), wheel_torque_max(1.0e-3), wheel_speed_max(628.3), wheel_viscous(1.0e-8),
       wheel_coulomb(2.0e-6), wheel_coulomb_eps(1.0), wheel_kt(4.0e-3), wheel_idle_current(0.03),
-      mtq_dipole_max(0.2), mtq_power_max(0.2), electronics_power(0.4), residual_dipole{1e-3, 1e-3, 1e-3},
+      mtq_dipole_max(0.2), mtq_power_max(0.2), electronics_power(0.4), demand_window(1.0),
+      residual_dipole{1e-3, 1e-3, 1e-3},
       gravity_gradient(1), q0{1, 0, 0, 0}, w0{0, 0, 0}, wheel_speed0{0, 0, 0}, q_b_i{1, 0, 0, 0},
       w_b{0, 0, 0}, wheel_speed{0, 0, 0}, wheel_torque{0, 0, 0}, wheel_friction_torque{0, 0, 0},
-      wheel_current{0, 0, 0}, mtq_dipole{0, 0, 0}, torque_ext{0, 0, 0}, h_inertial{0, 0, 0}, time(0.0) {}
+      wheel_current{0, 0, 0}, mtq_dipole{0, 0, 0}, torque_ext{0, 0, 0}, h_inertial{0, 0, 0}, power_now(0.0),
+      power_history{}, power_history_count(0), power_history_next(0), time(0.0) {}
 
 void AdcsDynamics::init(const EnvironmentOut& env, const PowerState& power, AttitudeState& att,
                         PowerDemand& demand) {
@@ -52,7 +54,10 @@ void AdcsDynamics::init(const EnvironmentOut& env, const PowerState& power, Atti
     }
     for (double& m : mtq_dipole) m = 0.0;
     time = 0.0;
-    write_outputs(env, power, att, demand);
+    power_history_count = 0;
+    power_history_next = 0;
+    write_outputs(env, power, att);
+    demand.power[LOAD_ADCS] = power_now;  // nothing to average yet; EPS first integrates at t = 1 s
 }
 
 void AdcsDynamics::step(double dt, const EnvironmentOut& env, const ActuatorCommand& cmd,
@@ -133,11 +138,28 @@ void AdcsDynamics::step(double dt, const EnvironmentOut& env, const ActuatorComm
     m_cmd.to(mtq_dipole);
     external(q).to(torque_ext);
     time += dt;
-    write_outputs(env, power, att, demand);
+    write_outputs(env, power, att);
+    demand.power[LOAD_ADCS] = windowed_power(dt);
 }
 
-void AdcsDynamics::write_outputs(const EnvironmentOut& env, const PowerState& power, AttitudeState& att,
-                                 PowerDemand& demand) {
+// PowerDemand semantics (INTERFACES 4.2): mean power over the interval the consumer integrates.
+// Per-step power is exact over its step (commands held), so the mean of the last N = window/dt steps is
+// the exact average over [t - window, t] that EPS integrates at its 1 Hz step.
+double AdcsDynamics::windowed_power(double dt) {
+    power_history[power_history_next] = power_now;
+    power_history_next = (power_history_next + 1) % ADCS_POWER_HISTORY;
+    if (power_history_count < ADCS_POWER_HISTORY) ++power_history_count;
+    long n = std::lround(demand_window / dt);
+    if (n < 1) n = 1;
+    if (n > power_history_count) n = power_history_count;
+    double sum = 0.0;
+    for (long k = 1; k <= n; ++k) {
+        sum += power_history[(power_history_next - k + ADCS_POWER_HISTORY) % ADCS_POWER_HISTORY];
+    }
+    return sum / static_cast<double>(n);
+}
+
+void AdcsDynamics::write_outputs(const EnvironmentOut& env, const PowerState& power, AttitudeState& att) {
     const Quat q = Quat::from(q_b_i);
     for (int i = 0; i < 4; ++i) att.q_b_i[i] = q_b_i[i];
     for (int i = 0; i < 3; ++i) att.w_b[i] = w_b[i];
@@ -148,7 +170,7 @@ void AdcsDynamics::write_outputs(const EnvironmentOut& env, const PowerState& po
     double current = 0.0, p_mtq = 0.0;
     for (int k = 0; k < RW_COUNT; ++k) current += wheel_current[k];
     for (double m : mtq_dipole) p_mtq += std::abs(m) / mtq_dipole_max * mtq_power_max;
-    demand.power[LOAD_ADCS] = power.bus_voltage * current + p_mtq + electronics_power;
+    power_now = power.bus_voltage * current + p_mtq + electronics_power;
     angular_momentum_inertial(h_inertial);
 }
 

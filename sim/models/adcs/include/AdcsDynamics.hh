@@ -9,6 +9,8 @@ LIBRARY DEPENDENCIES: ((adcs/src/AdcsDynamics.cpp))
 
 #include "common/include/interfaces.hh"
 
+enum { ADCS_POWER_HISTORY = 64 };  // max sub-steps averaged into one published power demand
+
 class AdcsDynamics {
 public:
     // --- parameters (input.py / params.json) ---
@@ -25,6 +27,7 @@ public:
     double mtq_dipole_max;             /* (A*m2) per-axis magnetorquer dipole limit */
     double mtq_power_max;              /* (W) per-axis power at full dipole */
     double electronics_power;          /* (W) ADCS computer + sensors */
+    double demand_window;              /* (s) PowerDemand is the mean over this window (= EPS step) */
     double residual_dipole[3];         /* (A*m2) spacecraft residual magnetic dipole, body frame */
     int gravity_gradient;              /* (--) 1 = include gravity-gradient torque */
     double q0[4];                      /* (--) initial attitude, scalar first */
@@ -41,6 +44,10 @@ public:
     double mtq_dipole[3];              /* (A*m2) applied magnetorquer dipole */
     double torque_ext[3];              /* (N*m) external torque, body frame (end of step) */
     double h_inertial[3];              /* (N*m*s) total angular momentum, inertial frame (diagnostic) */
+    double power_now;                  /* (W) ADCS electrical power over the last step (exact under ZOH) */
+    double power_history[ADCS_POWER_HISTORY]; /* (W) ring buffer of per-step powers */
+    int power_history_count;           /* (--) valid entries in power_history */
+    int power_history_next;            /* (--) next write index in power_history */
     double time;                       /* (s) */
 
     AdcsDynamics();
@@ -54,8 +61,8 @@ public:
     double kinetic_energy() const;
 
 private:
-    void write_outputs(const EnvironmentOut& env, const PowerState& power, AttitudeState& att,
-                       PowerDemand& demand);
+    void write_outputs(const EnvironmentOut& env, const PowerState& power, AttitudeState& att);
+    double windowed_power(double dt);
 };
 
 #endif

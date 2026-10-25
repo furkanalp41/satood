@@ -68,12 +68,17 @@ public:
     }
 };
 
-// TODO(T15):     EpsSimObject      P30 (1.0, 1.0) eps.step(1.0, sig.env, sig.att, sig.demand,
-//                                  sig.thermal, sig.faults, sig.power); P40 (1.0) eps sensors -> sig.meas
-// TODO(T16):     ThermalSimObject  P30 (1.0, 1.0) thermal.step(...); P40 (1.0) sensors -> sig.meas
-// TODO(T17):     PayloadSimObject  P70 (1.0) payload.step(sig.cmd, ...) -> sig.payload_req, sig.demand
-// TODO(T18):     FswSimObject      P60 (0.1) mode manager -> sig.cmd
-// TODO(T20):     FaultsSimObject   P20 (1.0) apply_component -> sig.faults; P50 (0.1) apply_sensor -> sig.meas
+// Next sim objects follow the EnvSimObject/AdcsSimObject pattern: pointers to sig.* (marked /* ** */),
+// wired in create_connections(), passed as *ptr to the jobs (docs/INTERFACES.md 1). Declare them in
+// this order so that P30 runs ADCS -> EPS -> thermal at the same t (INTERFACES 3).
+// TODO(T15):     EpsSimObject      P30 (1.0, 1.0) step: env, att, demand, thermal, faults -> power;
+//                                  P40 (1.0) EPS sensors -> meas
+// TODO(T16):     ThermalSimObject  P30 (1.0, 1.0) step: env, att, power, faults, cmd -> thermal, demand[HEATER];
+//                                  P40 (1.0) sensors -> meas
+// TODO(T17):     PayloadSimObject  P70 (1.0) payload + comms: cmd, power, faults, thermal -> payload_req,
+//                                  demand[PAYLOAD, COMMS], meas (pl.*, com.tx_on)
+// TODO(T18):     FswSimObject      P60 (0.1) mode manager -> cmd
+// TODO(T20):     FaultsSimObject   P20 (1.0) apply_component -> faults; P50 (0.1) apply_sensor -> meas
 
 class TelemetrySimObject : public Trick::SimObject {
 public:
