@@ -100,6 +100,14 @@ class WindowDataset:
         return Window(run.x[e - self.L + 1 : e + 1], int(run.active[e]), int(run.family[e]), run.run_id,
                       float(run.t[e]))
 
+    def labels(self) -> np.ndarray:
+        """Her pencerenin bitiş anındaki `fault_active` değeri [N] (pencere kopyalamadan)."""
+        out = np.zeros(len(self), dtype=np.int8)
+        for k, run in enumerate(self.runs):
+            sel = self._run_of == k
+            out[sel] = run.active[self._end_of[sel]]
+        return out
+
     def iter_run(self, run_id: str) -> tuple[np.ndarray, pd.DataFrame]:
         """Bir koşunun stride-1 pencereleri (test/skorlama): görünüm [m, L, C] + her pencerenin t_end/etiketleri."""
         run = next(r for r in self.runs if r.run_id == run_id)
