@@ -6,6 +6,7 @@ Kontroller:
   2. Zaman semantiği (INTERFACES.md): t=0 kaydı başlangıç durumunu gösterir (ilk adımdan SONRASINI değil).
   3. Yörünge akıl sağlığı: yarıçap ve çıkan düğüm aralığı J2'li dairesel yörüngeyle tutarlı.
   4. Çevre (T11, SIM-03): tutulma oranı ortalama β için analitik silindirik gölge ±%2; |B| 20–55 µT.
+  5. ADCS (T12): |q| = 1; açısal impuls teoremi ΔH_i = ∫ τ_i dt; komutsuz tekerler gövdeye kilitli; boşta güç.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from satood.schema_gen import CHANNEL_NAMES, LABEL_COLUMNS
@@ -65,13 +67,40 @@ def main() -> None:
     if not ((b_mag > 20e-6) & (b_mag < 55e-6)).all():
         errors.append(f"|B| {b_mag.min() * 1e6:.1f}..{b_mag.max() * 1e6:.1f} µT, beklenen 20–55 µT")
 
+    adcs = read("adcs")
+    q = adcs[[f"adcs.dyn.q_b_i[{i}]" for i in range(4)]].to_numpy()
+    tau_b = adcs[[f"adcs.dyn.torque_ext[{i}]" for i in range(3)]].to_numpy()
+    h_i = adcs[[f"adcs.dyn.h_inertial[{i}]" for i in range(3)]].to_numpy()
+    if np.abs(np.linalg.norm(q, axis=1) - 1.0).max() > 1e-9:
+        errors.append("ADCS kuaterniyonu birim değil")
+    w, x, y, z = q.T  # gövde -> inertial (aktif) dönüş: v_i = R(q) v_b
+    rot = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                    [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                    [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]]).transpose(2, 0, 1)
+    tau_i = np.einsum("nij,nj->ni", rot, tau_b)
+    dt = np.diff(adcs["sys.exec.out.time"].to_numpy())[:, None]
+    impulse = (0.5 * (tau_i[1:] + tau_i[:-1]) * dt).sum(axis=0)
+    dh = h_i[-1] - h_i[0]
+    if np.linalg.norm(dh - impulse) > 0.05 * np.linalg.norm(impulse) + 1e-10:
+        errors.append(f"açısal impuls teoremi tutmuyor: ΔH={dh}, ∫τ dt={impulse}")
+    wheels = adcs[[f"adcs.dyn.wheel_speed[{i}]" for i in range(3)]].to_numpy()
+    # Komutsuz teker yatak sürtünmesiyle gövdeye kilitlenir (zaman sabiti I_w*eps/c_c ~ 8 s); gövdeye göre hız
+    # yalnız gövde ivmesinin ~8 s'lik gecikmesi kadardır (~1e-5 rad/s).
+    if np.abs(wheels).max() > 1e-3:
+        errors.append(f"komutsuz tekerler gövdeye kilitlenmedi: max|Ω| = {np.abs(wheels).max():.2e} rad/s")
+    if abs(adcs["adcs_power"].iloc[-1] - (7.4 * 3 * 0.03 + 0.4)) > 1e-9:
+        errors.append(f"ADCS boşta güç talebi {adcs['adcs_power'].iloc[-1]:.4f} W, beklenen 1.066 W")
+    w_max = np.linalg.norm(adcs[[f"adcs.dyn.w_b[{i}]" for i in range(3)]].to_numpy(), axis=1).max()
+
     if errors:
         print("SIM DUMAN TESTİ BAŞARISIZ:\n  - " + "\n  - ".join(errors))
         sys.exit(1)
     print(f"sim duman testi OK — {len(t)} kayıt, {tl.shape[1]} sütun, r(0)=({r[0, 0]:.1f}, {r[0, 1]:.1f}, "
           f"{r[0, 2]:.1f}) m, düğüm aralığı {up[1] - up[0] if len(up) > 1 else float('nan'):.0f} s, "
           f"tutulma {f_sim:.3f} (analitik {f_expected:.3f}, β={math.degrees(beta.mean()):.1f}°), "
-          f"|B| {b_mag.min() * 1e6:.1f}–{b_mag.max() * 1e6:.1f} µT")
+          f"|B| {b_mag.min() * 1e6:.1f}–{b_mag.max() * 1e6:.1f} µT\n"
+          f"  ADCS: |ΔH|={np.linalg.norm(dh):.3e} N·m·s vs |∫τ dt|={np.linalg.norm(impulse):.3e} "
+          f"(fark {np.linalg.norm(dh - impulse) / max(np.linalg.norm(impulse), 1e-30):.2%}), max|ω|={w_max:.2e} rad/s")
 
 
 if __name__ == "__main__":
