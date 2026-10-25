@@ -301,7 +301,9 @@ TEST(Eps, SensorsAreDeterministicAndOnlyWriteEpsChannels) {
         EXPECT_EQ(a.meas.value[c], b.meas.value[c]) << c;
         const bool eps_sensor =
             c >= CH_EPS_SA_PX_CURRENT && c <= CH_EPS_COMMS_CURRENT && c != CH_EPS_BATT_SOC_EST;
-        if (!eps_sensor) EXPECT_EQ(a.meas.value[c], -999.0) << c;
+        if (!eps_sensor) {
+            EXPECT_EQ(a.meas.value[c], -999.0) << c;
+        }
     }
     EXPECT_NEAR(a.meas.value[CH_EPS_BUS_VOLTAGE], a.out.bus_voltage, 5 * a.eps.p.voltage_noise);
 }
