@@ -132,6 +132,10 @@ yeniden ısı olur. Aynı enerjinin iki kez sayılmaması için:
 - Isıl (T16) bu gücü panelin taşındığı yüzün soğurulan güneş gücünden düşer:
   `Q_yüz = α·k_α·S·A·max(0, n̂·ŝ)·(1 − tutulma) − Σ_{p: panel_thermal_node(p) = yüz} panel_power[p] + …`
 - Eşleme `panel_thermal_node()`: `PANEL_PX → TH_PX`, `PANEL_PY → TH_PY`, `PANEL_MY → TH_MY`, `PANEL_DEP → TH_PZ`.
+- **İstisna, açılır dizi (T16):** `PANEL_DEP` menteşeyle bağlı ve ısıl olarak yalıtık; üzerine düşen güneş ısıl ağa
+  hiç girmez. Bu yüzden onun gücü +Z yüzünden **düşülmez** (`ThermalParams::subtract_panel`). Elektriği gövdeye
+  gerçekten yeni enerji olarak girer ve yüklerde ısı olur. `panel_thermal_node(PANEL_DEP) = TH_PZ` yalnız EPS'nin
+  panel verimi için kullandığı sıcaklıktır. Gerekçe: [THERMAL_MODEL](notes/THERMAL_MODEL.md) §2.
 - **Yük → düğüm eşlemesi** (`heat_to_node`) EPS'nin (T15) sorumluluğundadır ve T15'te tablolanır
   (OBC → TH_OBC, ADCS → TH_RW, ısıtıcı → TH_BATT, faydalı yük → TH_PAYLOAD, batarya I²R → TH_BATT;
   iletişim için öneri TH_OBC, aviyonik yığını).
