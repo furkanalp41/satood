@@ -52,8 +52,12 @@ değerlendirilir. Denetimli modeller `train-nominal + train-faulty(görülen)` g
 | **E2b** Grup-dışı | S ailelerinin yarısı + C ailelerinin yarısı | kalan yarılar (sabit, 3 tekrar karışık) | Daha zor aile-dışı senaryo |
 | **E3** Şiddet dışkestirimi | s ∈ [orta] | s ∈ [çok düşük] ∪ [çok yüksek] | İnce/kaba arızalara genelleme |
 | **E4** Hedef transferi | aile × hedef grubu A | aynı aile × hedef grubu B | Aynı arıza başka alt sistemde |
-| **E5** Operasyonel kayma | β ∈ [0°,30°], standart takvim | β ∈ [50°,70°], yoğun takvim | Nominal dağılım kayması → yanlış alarm dayanıklılığı |
+| **E5** Operasyonel kayma | \|β\| ∈ [0°,30°], standart takvim | \|β\| ∈ [50°,70°], yoğun takvim | Nominal dağılım kayması → yanlış alarm dayanıklılığı |
 | **E6** Ablasyon | E2 ayarları | — | pencere L, latent boyut, bağlaşım kapalı sim, kanal alt kümeleri |
+
+**E5 notu:** β yalnız LTAN ile taranır, epoch sabittir (akı değişmez → kayma yalnız geometri ve takvim).
+|β| > β* ≈ 68° olan test koşuları hiç tutulma görmez (en uç kayma); sonuçlar tutulmalı/tutulmasız alt kümeler
+için ayrıca raporlanır.
 
 ### Genelleme farkı tanımı
 
