@@ -1,7 +1,7 @@
 /********************************* TRICK HEADER *******************************
 PURPOSE: (EPS parameters: solar array, MPPT, 2S2P Li-ion battery equivalent circuit, OBC load,
-          load -> thermal node heat table, sensor noise and coulomb counter. Values, sources and
-          assumptions: docs/notes/EPS_MODEL.md)
+          load shedding, load -> thermal node heat table, sensor noise and coulomb counter. Values,
+          sources and assumptions: docs/notes/EPS_MODEL.md)
 *******************************************************************************/
 #ifndef SATOOD_EPS_PARAMS_HH
 #define SATOOD_EPS_PARAMS_HH
@@ -23,16 +23,18 @@ public:
     // --- battery: cells_series x cells_parallel Li-ion cells ---
     int cells_series;                       /* (--) */
     int cells_parallel;                     /* (--) */
-    double cell_capacity;                   /* (C) nominal cell capacity (BOL) */
+    double cell_capacity;                   /* (A*s) nominal cell capacity (BOL) */
     double ocv_table[EPS_OCV_POINTS];       /* (V) cell open-circuit voltage at SoC = i / 10 */
-    double cell_r_int_ref;                  /* (ohm) cell ohmic resistance at r_int_t_ref */
-    double r_int_t_ref;                     /* (K) reference temperature of cell_r_int_ref */
-    double r_int_activation;                /* (K) Arrhenius Ea/R_gas: R(T) = R_ref exp(Ea/R (1/T - 1/T_ref)) */
-    double cell_r_rc;                       /* (ohm) cell RC-pair (polarisation) resistance */
-    double cell_c_rc;                       /* (F) cell RC-pair capacitance */
+    double r_t_ref;                         /* (K) reference temperature of the resistances below */
+    double cell_r0_ref;                     /* (ohm) cell ohmic resistance at r_t_ref */
+    double r0_activation;                   /* (K) Arrhenius Ea/R_gas of the ohmic resistance */
+    double cell_rct_ref;                    /* (ohm) cell RC-pair (charge transfer) resistance at r_t_ref */
+    double rct_activation;                  /* (K) Arrhenius Ea/R_gas of the charge-transfer resistance */
+    double cell_c_rc;                       /* (A*s/V) cell RC-pair capacitance */
     double cell_v_charge_max;               /* (V) constant-voltage (CV) charge limit per cell */
     double charge_current_max;              /* (A) pack constant-current (CC) charge limit */
-    double soc_min;                         /* (--) undervoltage protection: loads shed below this SoC */
+    double soc_min;                         /* (--) undervoltage protection sheds non-essential loads below */
+    double shed_hysteresis;                 /* (--) loads reconnect above soc_min + shed_hysteresis */
     double soc0;                            /* (--) initial true state of charge */
 
     // --- loads ---
@@ -41,7 +43,7 @@ public:
     // --- dissipation -> thermal node (ThermalNode index; docs/INTERFACES.md 4.3) ---
     int load_heat_node[LOAD_COUNT];         /* (--) node receiving each load's electrical power */
     int mppt_heat_node;                     /* (--) node receiving MPPT conversion losses */
-    int batt_heat_node;                     /* (--) node receiving battery I^2 R + RC losses */
+    int batt_heat_node;                     /* (--) node receiving battery ohmic + RC losses */
 
     // --- sensors and coulomb counter ---
     unsigned long long seed;                /* (--) root random seed (params.json:seed) */
@@ -51,7 +53,7 @@ public:
     double batt_current_noise;              /* (A) 1-sigma battery current noise */
     double batt_current_offset_sigma;       /* (A) 1-sigma constant battery current sensor offset */
     double load_current_noise;              /* (A) 1-sigma load current noise (total and per load) */
-    double counter_capacity;                /* (C) pack capacity assumed by the coulomb counter (nominal) */
+    double counter_capacity;                /* (A*s) pack capacity assumed by the coulomb counter (nominal) */
 
     EpsParams();
 };
