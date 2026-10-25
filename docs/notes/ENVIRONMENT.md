@@ -12,12 +12,13 @@ Kod: `sim/models/environment/` (`Environment`, `ephemeris.hh`, `Orbit`) · Testl
 | Güneş | Düşük hassasiyetli analitik model, ortalama ekvator/ekinoks (tarihin) = ECI | Vallado Alg. 29 (Astronomical Almanac) | ~0,01° doğruluk (aşağıda bağımsız doğrulama) |
 | Tutulma | Silindirik gölge, 0/1 | — | Yarı-gölge yok (konik model: SIM-16, esnek) |
 | Manyetik alan | Eğik dipol, IGRF-13 2020.0 birinci derece katsayıları (g10 = −29404,8; g11 = −1450,9; h11 = 4652,5 nT); ECEF'te hesaplanır, GMST ile ECI'ye döndürülür | Alken vd., *Earth, Planets and Space* 73:49 (2021) | Yüksek dereceli terimler ve sekuler değişim yok; |B| ≈ 29,8 µT·(R/r)³, eğim 9,41° |
-| Albedo / Dünya IR | Yörünge-ortalamalı sabitler: 0,30 ve 237 W/m² (ısıl model görüş faktörüyle kullanır) | — | Enleme/mevsime bağlı değişim yok |
+| Albedo / Dünya IR | Sabit katsayılar: albedo 0,30, Dünya IR 237 W/m². **Albedo anlık katsayıdır**: ısıl model (T16) albedo akısını yalnız aydınlık tarafta ve alt-uydu noktasındaki güneş açısının kosinüsüyle uygular (tutulmada 0); IR gece-gündüz aynı | — | Enleme/mevsime bağlı değişim yok |
 | β açısı | asin(ĥ · ŝ) | — | — |
 
 **RAAN, yerel düğüm saatinden (LTAN) türetilir** (`ltan_hours`, varsayılan 10:30): RAAN = α☉(epoch) +
 (LTAN − 12 h)·15°. Güneş-eşzamanlı yörüngelerin gerçek tanımı budur ve β'yı fiziksel bir parametreyle
-kontrol eder (E5 deneyi: β aralığı LTAN + epoch seçilerek elde edilir). `ltan_hours < 0` ise `orbit.raan` aynen kullanılır.
+kontrol eder (E5 deneyi: **|β|** aralığı yalnız LTAN taranarak, **epoch sabit** tutularak elde edilir — epoch
+değişseydi güneş akısı da ±%3,4 kayardı ve E5'teki kayma yalnız β olmazdı; #52 incelemesi). `ltan_hours < 0` ise `orbit.raan` aynen kullanılır.
 *Neden?* İlk sürümde RAAN = 0 sabitti; 2027-01-01 epoch'unda bu, β = 71° olan bir şafak-alacakaranlık
 yörüngesi verdi ve nominal koşuda **hiç tutulma yoktu** — EPS/ısıl bağlaşımının ana girdisi kaybolurdu.
 
@@ -46,4 +47,5 @@ deklinasyonu −23° olduğundan gölge kuzey kutup bölgesine kaymış (kutup g
 - Silindirik gölge: gölge giriş/çıkışı anlıktır; gerçekte ~10 s'lik yarı-gölge geçişi var (1 Hz telemetride 1 örnek).
 - Dipol alan: IGRF'in yüksek dereceli terimleri yok; manyetometre ve MTQ için yönelim bilgisi yeterli,
   ama Güney Atlantik Anomalisi gibi yerel yapılar yok.
-- Albedo/IR sabit: ısıl model yörünge-ortalamalı akı görür.
+- Albedo/IR katsayıları sabit (enlem/bulut örtüsü değişimi yok); albedonun aydınlık/zenit faktörünü ısıl model uygular.
+- Albedonun panel akımına katkısı (birkaç %) v1 EPS'de ihmal (T15 sınırlamaları).

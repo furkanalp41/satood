@@ -189,7 +189,7 @@ Hızlar: ADCS dinamiği/sensör/FSW **10 Hz**, yörünge/EPS/ısıl/faydalı yü
 - **Güneş:** düşük hassasiyetli analitik güneş konumu (Vallado), epoch parametresi.
 - **Tutulma:** silindirik gölge (v1); konik yarı-gölge (penumbra) v2 için açık.
 - **Manyetik alan:** eğik dipol, IGRF-13 (2020.0) birinci derece katsayıları (B₀ ≈ 29.8 µT, eğim 9.4°), Dünya dönüşüyle (GMST).
-- **Albedo / Dünya IR:** ısıl model için yörünge-ortalamalı sabitler × görüş faktörü yaklaşımı.
+- **Albedo / Dünya IR:** sabit katsayılar; albedo akısını ısıl model aydınlık tarafta zenit açısı kosinüsüyle uygular, IR gece-gündüz aynı.
 - Kaynaklar ve doğrulama (astropy ile bağımsız karşılaştırma dahil): [`docs/notes/ENVIRONMENT.md`](notes/ENVIRONMENT.md).
 
 #### ADCS (`adcs/`, `fsw/`)
