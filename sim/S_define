@@ -11,7 +11,7 @@ LIBRARY DEPENDENCIES: ()
 #include "sim_objects/default_trick_sys.sm"
 
 ##include "common/include/interfaces.hh"
-##include "environment/include/Orbit.hh"
+##include "environment/include/Environment.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
@@ -40,12 +40,12 @@ public:
 
 class EnvSimObject : public Trick::SimObject {
 public:
-    Orbit orbit;
+    Environment model;
+    EnvironmentOut* out;  /* ** -> sig.env, set in create_connections */
 
-    EnvSimObject() {
-        ("initialization") orbit.init();
-        P10 (1.0, 1.0, "scheduled") orbit.step(1.0);
-        // TODO(T11): Environment (orbit + sun + eclipse + B field) filling sig.env, also at init.
+    EnvSimObject() : out(0) {
+        ("initialization") model.init(*out);
+        P10 (1.0, 1.0, "scheduled") model.step(1.0, *out);
     }
 };
 
@@ -70,3 +70,8 @@ public:
 SignalsSimObject sig;
 EnvSimObject env;
 TelemetrySimObject tlm;
+
+// Wire producers to the shared signals (runs before any job).
+void create_connections() {
+    env.out = &sig.env;
+}

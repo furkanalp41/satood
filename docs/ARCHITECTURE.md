@@ -144,7 +144,7 @@ içinde açıkça belgelenir):
 
 | Parametre | Değer (başlangıç) |
 |---|---|
-| Yörünge | 500 km dairesel, SSO (i ≈ 97.4°), RAAN → β açısı parametresi |
+| Yörünge | 500 km dairesel, SSO (i ≈ 97.4°); RAAN yerel düğüm saatinden (LTAN, varsayılan 10:30) türetilir → β |
 | Kütle / atalet | 8 kg, J = diag(0.12, 0.13, 0.04) kg·m² |
 | Güç | Gövde panelleri (+X, ±Y) + 2 açılır panel (+Z yüzü, **tek dizi**: tek akım sensörü `eps.sa_dep_current`), GaAs η≈0.29 |
 | Batarya | Li-ion 2S2P, 7.4 V nominal, 5.2 Ah |
@@ -188,8 +188,9 @@ Hızlar: ADCS dinamiği/sensör/FSW **10 Hz**, yörünge/EPS/ısıl/faydalı yü
 - **Yörünge:** iki-cisim + J2, RK4, dt = 1 s; ECI çerçevesinde r, v.
 - **Güneş:** düşük hassasiyetli analitik güneş konumu (Vallado), epoch parametresi.
 - **Tutulma:** silindirik gölge (v1); konik yarı-gölge (penumbra) v2 için açık.
-- **Manyetik alan:** eğik dipol (B₀ = 3.12×10⁻⁵ T, eğim 9.4°), Dünya dönüşüyle.
-- **Albedo / Dünya IR:** ısıl model için yörünge-ortalamalı sabitler × görüş faktörü yaklaşımı.
+- **Manyetik alan:** eğik dipol, IGRF-13 (2020.0) birinci derece katsayıları (B₀ ≈ 29.8 µT, eğim 9.4°), Dünya dönüşüyle (GMST).
+- **Albedo / Dünya IR:** sabit katsayılar; albedo akısını ısıl model aydınlık tarafta zenit açısı kosinüsüyle uygular, IR gece-gündüz aynı.
+- Kaynaklar ve doğrulama (astropy ile bağımsız karşılaştırma dahil): [`docs/notes/ENVIRONMENT.md`](notes/ENVIRONMENT.md).
 
 #### ADCS (`adcs/`, `fsw/`)
 - **Dinamik:** `J ω̇ = τ_gg + τ_mtq − ω × (Jω + h_rw) − τ_rw`; kuaterniyon kinematiği

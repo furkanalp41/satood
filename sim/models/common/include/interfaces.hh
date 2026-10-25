@@ -38,8 +38,8 @@ public:
     double solar_flux;      /* (W/m2) solar flux at spacecraft, before eclipse */
     double eclipse;         /* (--) 0 sunlit ... 1 full umbra */
     double b_eci[3];        /* (T) geomagnetic field */
-    double albedo_coeff;    /* (--) orbit-average Earth albedo factor */
-    double earth_ir_flux;   /* (W/m2) orbit-average Earth IR flux */
+    double albedo_coeff;    /* (--) Earth albedo coefficient; thermal applies the sunlit/zenith-angle factor */
+    double earth_ir_flux;   /* (W/m2) Earth infrared flux (day/night independent) */
     double beta;            /* (rad) solar beta angle */
 
     EnvironmentOut()
