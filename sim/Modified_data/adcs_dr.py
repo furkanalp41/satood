@@ -10,4 +10,6 @@ for i in range(3):
     drg_adcs.add_variable(f"adcs.dyn.torque_ext[{i}]")
     drg_adcs.add_variable(f"adcs.dyn.h_inertial[{i}]")
 drg_adcs.add_variable("sig.demand.power[1]", "adcs_power")
+for i in range(3):
+    drg_adcs.add_variable(f"adcs.sensors.gyro_bias[{i}]")
 trick.add_data_record_group(drg_adcs, trick.DR_Buffer)

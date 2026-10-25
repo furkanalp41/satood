@@ -13,6 +13,7 @@ LIBRARY DEPENDENCIES: ()
 ##include "common/include/interfaces.hh"
 ##include "environment/include/Environment.hh"
 ##include "adcs/include/AdcsDynamics.hh"
+##include "adcs/include/AdcsSensors.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
@@ -54,17 +55,21 @@ public:
 class AdcsSimObject : public Trick::SimObject {
 public:
     AdcsDynamics dyn;
+    AdcsSensors sensors;
     EnvironmentOut* env;      /* ** -> sig.env */
     ActuatorCommand* act;     /* ** -> sig.act */
     ComponentFaults* faults;  /* ** -> sig.faults */
     PowerState* power;        /* ** -> sig.power */
     AttitudeState* att;       /* ** -> sig.att */
     PowerDemand* demand;      /* ** -> sig.demand */
+    MeasurementFrame* meas;   /* ** -> sig.meas */
 
-    AdcsSimObject() : env(0), act(0), faults(0), power(0), att(0), demand(0) {
+    AdcsSimObject() : env(0), act(0), faults(0), power(0), att(0), demand(0), meas(0) {
         ("initialization") dyn.init(*env, *power, *att, *demand);
+        ("initialization") sensors.init();
         P30 (0.1, 0.1, "scheduled") dyn.step(0.1, *env, *act, *faults, *power, *att, *demand);
-        // TODO(T13): P40 (0.1) sensors -> sig.meas;  TODO(T14): P60 (0.1) estimation + control -> sig.act
+        P40 (0.1, "scheduled") sensors.measure(0.1, *env, *att, dyn, *meas);
+        // TODO(T14): P60 (0.1) estimation + control -> sig.act, meas (adcs.mtq_*_cmd, adcs.att_err)
     }
 };
 
@@ -83,10 +88,12 @@ public:
 class TelemetrySimObject : public Trick::SimObject {
 public:
     TelemetryBus bus;
+    MeasurementFrame* meas;   /* ** -> sig.meas */
 
-    TelemetrySimObject() {
+    TelemetrySimObject() : meas(0) {
         ("initialization") bus.clear();
-        // TODO(T19): P80 (1.0) pack(sig.meas, labels) from t = 0
+        P80 (1.0, "scheduled") bus.pack(*meas);
+        // TODO(T19/T20): fault labels from the FaultInjector
     }
 };
 
@@ -104,4 +111,6 @@ void create_connections() {
     adcs.power = &sig.power;
     adcs.att = &sig.att;
     adcs.demand = &sig.demand;
+    adcs.meas = &sig.meas;
+    tlm.meas = &sig.meas;
 }
