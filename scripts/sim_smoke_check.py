@@ -7,6 +7,8 @@ Kontroller:
   3. Yörünge akıl sağlığı: yarıçap ve çıkan düğüm aralığı J2'li dairesel yörüngeyle tutarlı.
   4. Çevre (T11, SIM-03): tutulma oranı ortalama β için analitik silindirik gölge ±%2; |B| 20–55 µT.
   5. ADCS (T12): |q| = 1; açısal impuls teoremi ΔH_i = ∫ τ_i dt; komutsuz tekerler gövdeye kilitli; boşta güç.
+  6. ADCS sensörleri (T13): telemetride gyro − (ω + bias) gürültüsü ≈ ARW/√0.1; sun_valid = 1 − tutulma;
+     |B_m| 20–55 µT; takometre ≈ gerçek hız.
 """
 
 from __future__ import annotations
@@ -92,6 +94,27 @@ def main() -> None:
         errors.append(f"ADCS boşta güç talebi {adcs['adcs_power'].iloc[-1]:.4f} W, beklenen 1.066 W")
     w_max = np.linalg.norm(adcs[[f"adcs.dyn.w_b[{i}]" for i in range(3)]].to_numpy(), axis=1).max()
 
+    # --- T13: telemetry ADCS channels vs truth (both 1 Hz, same timestamps) ---
+    w_true = adcs[[f"adcs.dyn.w_b[{i}]" for i in range(3)]].to_numpy()
+    bias = adcs[[f"adcs.sensors.gyro_bias[{i}]" for i in range(3)]].to_numpy()
+    gyro = tl[["adcs.gyro_x", "adcs.gyro_y", "adcs.gyro_z"]].to_numpy()
+    resid = gyro - w_true - bias
+    arw_sigma = 4.4e-5 / math.sqrt(0.1)
+    std_off = np.abs(resid.std(axis=0) / arw_sigma - 1.0).max() > 0.05
+    mean_off = np.abs(resid.mean(axis=0)).max() > 5 * arw_sigma / math.sqrt(len(resid))
+    if std_off or mean_off:
+        errors.append(f"gyro gürültüsü beklenmedik: std={resid.std(axis=0)}, ortalama={resid.mean(axis=0)}")
+    ecl_t = orb.set_index("sys.exec.out.time")["sig.env.eclipse"]
+    valid = tl.set_index("sys.exec.out.time")["adcs.sun_valid"].reindex(ecl_t.index)
+    if not np.array_equal(valid.to_numpy(), 1.0 - ecl_t.to_numpy()):
+        errors.append("adcs.sun_valid tutulmanın tersi değil")
+    b_meas = np.linalg.norm(tl[["adcs.mag_x", "adcs.mag_y", "adcs.mag_z"]].to_numpy(), axis=1)
+    if not ((b_meas > 20e-6) & (b_meas < 55e-6)).all():
+        errors.append(f"|B_m| {b_meas.min() * 1e6:.1f}..{b_meas.max() * 1e6:.1f} µT")
+    tach = tl[["adcs.rw1_speed", "adcs.rw2_speed", "adcs.rw3_speed"]].to_numpy() - wheels
+    if abs(tach.std() / 0.5 - 1.0) > 0.05:
+        errors.append(f"takometre gürültüsü std={tach.std():.3f} rad/s, beklenen 0.5")
+
     if errors:
         print("SIM DUMAN TESTİ BAŞARISIZ:\n  - " + "\n  - ".join(errors))
         sys.exit(1)
@@ -100,7 +123,9 @@ def main() -> None:
           f"tutulma {f_sim:.3f} (analitik {f_expected:.3f}, β={math.degrees(beta.mean()):.1f}°), "
           f"|B| {b_mag.min() * 1e6:.1f}–{b_mag.max() * 1e6:.1f} µT\n"
           f"  ADCS: |ΔH|={np.linalg.norm(dh):.3e} N·m·s vs |∫τ dt|={np.linalg.norm(impulse):.3e} "
-          f"(fark {np.linalg.norm(dh - impulse) / max(np.linalg.norm(impulse), 1e-30):.2%}), max|ω|={w_max:.2e} rad/s")
+          f"(fark {np.linalg.norm(dh - impulse) / max(np.linalg.norm(impulse), 1e-30):.2%}), max|ω|={w_max:.2e} rad/s\n"
+          f"  Sensörler: gyro gürültü std/ARW={resid.std(axis=0).mean() / arw_sigma:.3f}, sun_valid=1−tutulma ✓, "
+          f"|B_m| {b_meas.min() * 1e6:.1f}–{b_meas.max() * 1e6:.1f} µT, tako std {tach.std():.3f} rad/s")
 
 
 if __name__ == "__main__":
