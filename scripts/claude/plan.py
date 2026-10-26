@@ -116,7 +116,7 @@ def evaluate(plan: dict, who: str | None, online: bool = True) -> dict:
         weeks = t.get("weeks") or ph["weeks"]  # görev kendi aralığını taşıyabilir (ör. erken son tarih)
         key = t["id"].upper()
         missing = [d for d in (t.get("deps") or []) if d.upper() not in done]
-        if key in done:
+        if key in done or (who and who in (t.get("done_by") or [])):  # ortak görevde kişinin payı bitti
             state = "done"
         elif key in prs:
             state = "in_review"
@@ -147,10 +147,21 @@ def evaluate(plan: dict, who: str | None, online: bool = True) -> dict:
 def pick(rows: list[dict], task: str | None) -> dict | None:
     if task:
         return next((r for r in rows if r["id"].upper() == task.upper()), None)
-    rank = {"in_progress": 0, "ready": 1}
+    # Sürenler önce, sonra hazırlar, sonra takvimden önde çalışılabilecekler ("later": fazı henüz başlamadı ama
+    # bağımlılıkları tamam — blocked'dan ayrı). Hazırlar arasında son tarihi yakın olan; öndeyken ise planlanan
+    # başlangıcı erken olan öne geçer (kritik yol takvimdeki sırayla ilerlesin).
+    rank = {"in_progress": 0, "ready": 1, "later": 2}
     cands = [r for r in rows if r["state"] in rank]
-    # Sürenler önce; hazır olanlar arasında son tarihi yakın olan öne geçer.
-    return min(cands, key=lambda r: (rank[r["state"]], r["due"] or "9999", r["order"])) if cands else None
+    if not cands:
+        return None
+
+    def key(r: dict) -> tuple:
+        due = r["due"] or "9999"
+        if r["state"] == "later":
+            return (rank["later"], r["weeks"][0], due, r["order"])
+        return (rank[r["state"]], due, r["weeks"][0], r["order"])
+
+    return min(cands, key=key)
 
 
 STATE_TR = {"done": "✅ bitti", "in_review": "🔍 PR'da", "in_progress": "▶ sürüyor", "ready": "🟢 hazır",
@@ -180,8 +191,10 @@ def cmd_brief(plan: dict) -> None:
         lines += ["", "Bu haftanın görevleri:", *([fmt_row(r) for r in week_rows] or ["- (yok)"]), ""]
         nxt = pick(ev["rows"], None)
         if nxt:
+            ahead = (f" — takvimden önde: fazı Hafta {nxt['weeks'][0]}'te başlıyor, bağımlılıkları tamam"
+                     if nxt["state"] == "later" else "")
             lines.append(f"Önerilen sıradaki görev: **{nxt['id']} — {nxt['title']}** "
-                         f"(prompt: `{nxt['prompt']}`, ayrıntı: {nxt['prompt_detail']}).")
+                         f"(prompt: `{nxt['prompt']}`, ayrıntı: {nxt['prompt_detail']}){ahead}.")
         else:
             lines.append("Şu an başlanabilir görev yok (hepsi bitti, PR'da ya da bağımlılık bekliyor).")
     lines.append("")
