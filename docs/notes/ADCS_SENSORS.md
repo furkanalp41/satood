@@ -16,6 +16,9 @@ Kod: `sim/models/adcs/` (`AdcsSensors`) · Testler: `tests/cpp/test_adcs_sensors
   bağımsız kalır, böylece aynı tohumla arızalı/arızasız koşuların gürültüsü birebir aynıdır (testli).
 - Telemetri 1 Hz'te en son 10 Hz örneğini paketler (anlık örnek, ortalama değil) — gerçek bir OBC'nin housekeeping
   örneklemesi gibi. Bu nedenle 1 Hz telemetrideki gyro gürültüsü de ARW/√0,1'dir.
+- Geçerlilik eşiği `eclipse < 0,5`: v1'de tutulma 0/1 olduğu için sorun yok. Konik yarı-gölge (SIM-16) gelirse
+  panel akımı kademeli düşerken sensör aniden kesilir → v2'de geçerlilik ışık şiddetine (cos/akı eşiği) bağlanmalı
+  (#55 incelemesi).
 - İhmaller: güneş sensöründe FOV sınırı ve albedo kaynaklı hata (tam küre görüş varsayımı), gyro ölçek/hizasızlık
   hatası ve g-duyarlılığı, sıcaklığa bağlı bias, nicemleme, gecikme.
 
