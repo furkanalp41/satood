@@ -21,7 +21,7 @@ Isınma (`t < 600 s`) ve her koşunun ilk `L` saniyesi değerlendirme dışıdı
 | Nokta P/R/F1 | saniye bazında `fault_active` ile | yalnız ek bilgi; drift/kalıcı arızalarda yanıltıcı |
 | **Olay recall** | olay aralığında ≥1 alarm saniyesi olan olay oranı | |
 | Olay precision | gerçek olayla kesişen alarm segmenti oranı | |
-| **Composite F1** | olay-recall × nokta-precision harmonik ortalaması (Garg vd., 2021) | **ana metrik** |
+| **Composite F1** | olay-recall × nokta-precision harmonik ortalaması (Garg vd., 2022 — `garg2022evaluation`) | **ana metrik** |
 | AUROC / AUPRC | saniye bazında, eşiksiz | AUPRC dengesizlikte esas |
 | **Tespit gecikmesi** | `t_ilk_alarm − t_onset` (yakalanan olaylarda); medyan + IQR + CDF | kaçırılanlar ayrıca sayılır |
 | FAR | nominal test koşularında alarm segmenti / saat | eşik doğrulaması |

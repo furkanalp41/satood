@@ -277,9 +277,9 @@ karşılaştıran bir çalışma görmedik. Bu sınırlı bir taramaya dayanır;
 > Existing spacecraft telemetry benchmarks provide expert-labelled anomalies from real missions
 > [hundman2018detecting, kotowski2024european, ruszczak2025opssat], but the fault types they contain are
 > few and uncontrolled, and their splits are temporal or fixed. Consequently, the finding that supervised
-> detectors outperform unsupervised ones [ruszczak2025opssat] is established only in-distribution.
-> Evaluation practice is further confounded by point adjustment and threshold choices that inflate
-> scores [kim2022towards, garg2022evaluation]. Prior evidence that supervised detectors fail on unseen
+> detectors outperform unsupervised ones [ruszczak2025opssat] has been reported on fixed, in-distribution
+> splits. Evaluation practice is further confounded: point adjustment inflates scores [kim2022towards],
+> and common metrics fail to penalize trivial detectors [garg2022evaluation]. Prior evidence that supervised detectors fail on unseen
 > anomaly classes comes from image benchmarks [ruff2020deep], and simulation-based studies of spacecraft
 > faults cover a single subsystem and vary only severity [saraygordafshari2024enhanced]. To the best of
 > our knowledge, no work quantifies how unsupervised and supervised detectors generalize to fault families
@@ -289,6 +289,9 @@ karşılaştıran bir çalışma görmedik. Bu sınırlı bir taramaya dayanır;
 > seen a family.
 
 (~180 kelime; "to the best of our knowledge" ifadesi (iii)'teki teyit aramasından sonra korunmalı.)
+
+> Düzeltme (#48 incelemesi, 2026-10-27): Garg'a atfedilen iddia kaynağın kartındaki ifadeyle hizalandı;
+> "only in-distribution" genellemesi "fixed, in-distribution splits" olarak daraltıldı.
 
 ## Doğrulanamadı / eklenmedi
 
