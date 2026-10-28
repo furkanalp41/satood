@@ -35,6 +35,7 @@ public:
     double charge_current_max;              /* (A) pack constant-current (CC) charge limit */
     double soc_min;                         /* (--) undervoltage protection sheds non-essential loads below */
     double shed_hysteresis;                 /* (--) loads reconnect above soc_min + shed_hysteresis */
+    double dead_bus_reconnect;              /* (--) after a dead bus, OBC/ADCS reconnect at SoC >= this */
     double soc0;                            /* (--) initial true state of charge */
 
     // --- loads ---
@@ -52,7 +53,8 @@ public:
     double voltage_noise;                   /* (V) 1-sigma bus / battery voltage noise */
     double batt_current_noise;              /* (A) 1-sigma battery current noise */
     double batt_current_offset_sigma;       /* (A) 1-sigma constant battery current sensor offset */
-    double load_current_noise;              /* (A) 1-sigma load current noise (total and per load) */
+    double load_total_current_noise;        /* (A) 1-sigma total load current noise (eps.load_current) */
+    double load_current_noise[LOAD_COUNT];  /* (A) 1-sigma per-load current noise, by LoadId */
     double counter_capacity;                /* (A*s) pack capacity assumed by the coulomb counter (nominal) */
 
     EpsParams();

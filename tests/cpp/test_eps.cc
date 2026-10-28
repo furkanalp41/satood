@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "common/include/vec.hh"
 #include "eps/include/Eps.hh"
@@ -106,9 +107,9 @@ TEST(Eps, PanelPowerZeroInEclipseAndHandComputedWhenNormal) {
     Rig rig(0.5, {1, 0, 0});  // Sun on +X, cells at the reference temperature
     rig.step();
     const EpsParams& p = rig.eps.p;
-    const double expected = p.cell_eta0 * p.panel_area[PANEL_PX] * rig.env.solar_flux;  // 0.295*0.0181*1361
+    const double expected = p.cell_eta0 * p.panel_area[PANEL_PX] * rig.env.solar_flux;  // 0.292*0.048288*1361
     EXPECT_NEAR(rig.out.panel_power[PANEL_PX], expected, 1e-12);
-    EXPECT_NEAR(expected, 7.267, 1e-3);
+    EXPECT_NEAR(expected, 19.190, 1e-3);  // 6U +X body panel, 16 cells
     EXPECT_EQ(rig.out.panel_power[PANEL_PY], 0.0);
     EXPECT_EQ(rig.out.panel_power[PANEL_MY], 0.0);
     EXPECT_EQ(rig.out.panel_power[PANEL_DEP], 0.0);
@@ -146,19 +147,61 @@ TEST(Eps, Sim07OrbitEnergyBalanceWithinOnePercent) {
     EXPECT_EQ(rig.eps.load_shed, SHED_NONE);
 }
 
-TEST(Eps, EveryStepPanelPowerEqualsHeatPlusStoredEnergy) {
-    Rig rig(0.93);
-    rig.loads(2.0, 1.0, 3.0, 4.0);
-    for (int k = 1; k <= 4000; ++k) {
-        const double a = 0.002 * k;  // tumbling sun direction, eclipses, curtailment near full charge
-        rig.set_sun({std::cos(a) * std::sin(0.7 * a), std::sin(a) * std::sin(0.7 * a), std::cos(0.7 * a)});
-        rig.env.eclipse = in_eclipse(k) ? 1.0 : 0.0;
+// Independent per-step bookkeeping: panel power = heat + (stored_energy(t) - stored_energy(t - dt)) / dt. The
+// stored energy is read by the test before and after each step (not p_batt_stored, which would only check an
+// identity). The interval-mean bus balance makes this exact to round-off while SoC stays on one OCV segment;
+// a step that crosses an OCV breakpoint keeps a small ZOH residual (measured <= 2e-5 W, EPS_MODEL.md 2).
+double max_energy_residual(Rig& rig, int steps, const std::function<void(Rig&, int)>& drive, double* worst_cross) {
+    double worst = 0.0;
+    *worst_cross = 0.0;
+    for (int k = 1; k <= steps; ++k) {
+        drive(rig, k);
+        const double e0 = rig.eps.stored_energy();
+        const int seg0 = static_cast<int>(rig.eps.soc * (EPS_OCV_POINTS - 1));
         rig.step();
+        const double d_e = rig.eps.stored_energy() - e0;  // J over dt = 1 s
+        const int seg1 = static_cast<int>(rig.eps.soc * (EPS_OCV_POINTS - 1));
         const double panels = sum(rig.out.panel_power, PANEL_COUNT);
         const double heat = sum(rig.out.heat_to_node, TH_NODE_COUNT);
-        ASSERT_NEAR(panels, heat + rig.eps.p_batt_stored, 1e-9) << "t = " << k;
-        ASSERT_LE(panels, rig.eps.p_available + 1e-12);
+        const double residual = std::abs(panels - heat - d_e);
+        EXPECT_LE(panels, rig.eps.p_available + 1e-12);
+        EXPECT_NEAR(rig.eps.p_batt_stored, d_e, 1e-9);
+        if (seg0 == seg1) {
+            worst = std::max(worst, residual);
+        } else {
+            *worst_cross = std::max(*worst_cross, residual);
+        }
     }
+    return worst;
+}
+
+TEST(Eps, EveryStepPanelPowerEqualsHeatPlusStoredEnergyChange) {
+    double cross = 0.0;
+    // Tumbling sun direction, eclipses, curtailment near full charge.
+    Rig tumble(0.93);
+    tumble.loads(2.0, 1.0, 3.0, 4.0);
+    const double r1 = max_energy_residual(tumble, 4000, [](Rig& r, int k) {
+        const double a = 0.002 * k;
+        r.set_sun({std::cos(a) * std::sin(0.7 * a), std::sin(a) * std::sin(0.7 * a), std::cos(0.7 * a)});
+        r.env.eclipse = in_eclipse(k) ? 1.0 : 0.0;
+    }, &cross);
+    EXPECT_LT(r1, 1e-9);
+    EXPECT_LT(cross, 5e-5);
+    // Load steps in eclipse (the old start-of-interval EMF left ~1e-3 W here).
+    Rig steps(0.6);
+    steps.env.eclipse = 1.0;
+    const double r2 = max_energy_residual(steps, 600, [](Rig& r, int k) {
+        r.loads(1.5, 0.0, (k / 60) % 2 ? 5.0 : 0.0, (k / 45) % 2 ? 4.0 : 0.0);
+    }, &cross);
+    EXPECT_LT(r2, 1e-9);
+    EXPECT_LT(cross, 5e-5);
+    // Charging from mid SoC to CV through several OCV breakpoints.
+    Rig charge(0.45);
+    charge.loads(1.5, 0.0, 0.0, 0.0);
+    const double r3 = max_energy_residual(charge, 6000, [](Rig&, int) {}, &cross);
+    EXPECT_LT(r3, 1e-9);
+    EXPECT_GT(cross, 0.0);  // breakpoints were crossed, and their residual stays small
+    EXPECT_LT(cross, 5e-5);
 }
 
 TEST(Eps, SocStaysInUnitIntervalAndChargeCurrentTapersWhenFull) {
@@ -189,16 +232,94 @@ TEST(Eps, SocStaysInUnitIntervalAndChargeCurrentTapersWhenFull) {
 }
 
 TEST(Eps, ColdBatteryDropsMoreVoltageUnderSameLoad) {
+    // Near steady polarisation (cold tau = R_ct C ~ 7 min): the drop is dominated by the charge-transfer
+    // resistance, which is the temperature-sensitive part (R0 changes little, EPS_MODEL.md 3).
     Rig warm(0.6), cold(0.6);
     cold.thermal.temp[TH_BATT] = 263.15;
+    double drop[2];
+    int n = 0;
     for (Rig* r : {&warm, &cold}) {
         r->env.eclipse = 1.0;
         r->loads(2.0, 0.0, 5.0, 4.0);
-        for (int k = 0; k < 120; ++k) r->step();
+        for (int k = 0; k < 1800; ++k) r->step();
+        drop[n++] = r->eps.p.cells_series * r->eps.cell_ocv(r->eps.soc) - r->out.bus_voltage;
     }
-    const double ocv = warm.eps.p.cells_series * warm.eps.cell_ocv(warm.eps.soc);
-    EXPECT_GT(ocv - warm.out.bus_voltage, 0.0);
-    EXPECT_GT((ocv - cold.out.bus_voltage) / (ocv - warm.out.bus_voltage), 2.0);
+    EXPECT_GT(drop[0], 0.0);
+    EXPECT_GT(drop[1] / drop[0], 2.0);
+}
+
+TEST(Eps, BatteryDegradationRaisesDropAndHeatAndHeatGoesToTheRightNodes) {
+    // C2 battery_fade, internal resistance x1.4 (FAULT_MODEL): the same discharge drops more voltage and
+    // dissipates more in the battery. Over 120 s of a constant-power discharge both scale ~ with the
+    // resistance (the slightly lower voltage draws a bit more current, so a little more than 1.4).
+    auto run = [](double rint_mult, Rig& r) {
+        r.faults.batt_rint_mult = rint_mult;
+        r.env.eclipse = 1.0;
+        r.loads(1.5, 0.8, 3.0, 0.0);
+        for (int k = 0; k < 120; ++k) r.step();
+    };
+    Rig ok(0.6), bad(0.6);
+    run(1.0, ok);
+    run(1.4, bad);
+    const auto drop = [](const Rig& r) {
+        return r.eps.p.cells_series * r.eps.cell_ocv(r.eps.soc) - r.out.bus_voltage;
+    };
+    const double drop_ratio = drop(bad) / drop(ok);
+    const double heat_ratio = bad.eps.p_batt_loss / ok.eps.p_batt_loss;
+    EXPECT_GT(drop(ok), 0.05);
+    EXPECT_GT(drop_ratio, 1.35) << drop(ok) << " -> " << drop(bad) << " V";
+    EXPECT_LT(drop_ratio, 1.45);
+    // R_ct x1.4 also slows the RC pair (tau x1.4), so after 120 s its loss is a little below steady state.
+    EXPECT_GT(heat_ratio, 1.3) << ok.eps.p_batt_loss << " -> " << bad.eps.p_batt_loss << " W";
+    EXPECT_LT(heat_ratio, 1.45);
+    EXPECT_LT(bad.out.bus_voltage, ok.out.bus_voltage);
+
+    // heat_to_node mapping (INTERFACES 4.3): battery losses + heater -> TH_BATT; OBC, comms and MPPT loss ->
+    // TH_OBC; ADCS -> TH_RW; payload -> TH_PAYLOAD; nothing on the faces.
+    for (const Rig* r : {&ok, &bad}) {
+        const Eps& e = r->eps;
+        const double* h = r->out.heat_to_node;
+        EXPECT_NEAR(h[TH_BATT], e.p_batt_loss + e.load_power[LOAD_HEATER], 1e-12);
+        EXPECT_GT(e.load_power[LOAD_HEATER], 0.0);
+        EXPECT_NEAR(h[TH_OBC], e.load_power[LOAD_OBC] + e.load_power[LOAD_COMMS] + e.p_mppt_loss, 1e-12);
+        EXPECT_NEAR(h[TH_RW], e.load_power[LOAD_ADCS], 1e-12);
+        EXPECT_NEAR(h[TH_PAYLOAD], e.load_power[LOAD_PAYLOAD], 1e-12);
+        for (int f = 0; f < TH_FACE_COUNT; ++f) EXPECT_EQ(h[f], 0.0) << f;
+    }
+    // In the sun the MPPT loss lands on the avionics node too.
+    Rig sun(0.6);
+    sun.loads(1.5, 0.8, 3.0, 0.0);
+    sun.step();
+    EXPECT_GT(sun.eps.p_mppt_loss, 0.0);
+    EXPECT_NEAR(sun.out.heat_to_node[TH_OBC], sun.eps.load_power[LOAD_OBC] + sun.eps.p_mppt_loss, 1e-12);
+}
+
+TEST(Eps, DeadBusDoesNotToggleLoadsEveryInterval) {
+    // After a dead bus the loads must stay off until the battery is back to dead_bus_reconnect, not flip
+    // on/off every interval (one cycle: ~2500 s recharge to 0.02, ~1400 s drain).
+    // Empty battery, weak sun: the deployable string at 8 % (~1.2 W) charges the battery while everything is
+    // off, but cannot carry OBC + ADCS (3 W).
+    Rig rig(0.003);
+    rig.faults.panel_eta_mult[PANEL_DEP] = 0.08;
+    rig.loads(2.0, 0.0, 0.0, 0.0);
+    int toggles = 0, prev = rig.eps.load_shed;
+    bool reconnected = false;
+    for (int k = 1; k <= 10000; ++k) {
+        const double soc_before = rig.eps.soc;  // the shedding decision uses the SoC at the interval start
+        rig.step();
+        ASSERT_GE(rig.eps.soc, 0.0);
+        if (rig.eps.load_shed != prev) {
+            ++toggles;
+            if (prev == SHED_ALL) {
+                EXPECT_GE(soc_before, rig.eps.p.dead_bus_reconnect) << "t = " << k;
+                reconnected = true;
+            }
+        }
+        prev = rig.eps.load_shed;
+    }
+    EXPECT_GT(toggles, 0);
+    EXPECT_LT(toggles, 10);
+    EXPECT_TRUE(reconnected);
 }
 
 TEST(Eps, DefaultFaultsAreBitIdenticalToNoHooks) {
@@ -240,9 +361,11 @@ TEST(Eps, HookSignaturesPanelHalfAndCapacityFade) {
     ok.step();
     bad.step();
     EXPECT_NEAR(bad.out.panel_power[PANEL_PX] / ok.out.panel_power[PANEL_PX], 0.5, 1e-12);
-    // Current is referred to the bus voltage, which drops ~30 mV with the smaller charge current: half
-    // within 1 %.
-    EXPECT_NEAR(bad.eps.panel_current[PANEL_PX] / ok.eps.panel_current[PANEL_PX], 0.5, 5e-3);
+    // Current is referred to the bus voltage, which drops with the smaller charge current: exactly half after
+    // the bus voltage correction, and within 2 % of half without it.
+    const double ratio = bad.eps.panel_current[PANEL_PX] / ok.eps.panel_current[PANEL_PX];
+    EXPECT_NEAR(ratio * bad.out.bus_voltage / ok.out.bus_voltage, 0.5, 1e-12);
+    EXPECT_NEAR(ratio, 0.5, 0.01);
     // C1 signature for the thermal model: less electrical power leaves the panel face.
     EXPECT_LT(bad.out.panel_power[PANEL_PX], ok.out.panel_power[PANEL_PX]);
 

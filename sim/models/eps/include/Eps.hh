@@ -29,7 +29,7 @@ public:
     double pack_rct;                        /* (ohm) pack charge-transfer resistance */
     double pack_c_rc;                       /* (A*s/V) pack RC capacitance */
     double panel_power[PANEL_COUNT];        /* (W) power drawn from each panel (after curtailment) */
-    double panel_current[PANEL_COUNT];      /* (A) panel current delivered to the bus */
+    double panel_current[PANEL_COUNT];      /* (A) panel current referred to the bus: eta_mppt * P / V_bus */
     double load_power[LOAD_COUNT];          /* (W) power delivered to each load (after shedding) */
     double load_current[LOAD_COUNT];        /* (A) load currents by LoadId */
     int load_shed;                          /* (--) EpsLoadShed */
@@ -41,7 +41,7 @@ public:
     double p_mppt_loss;                     /* (W) MPPT conversion loss */
     double p_batt_terminal;                 /* (W) power into the battery terminals, + = charging */
     double p_batt_loss;                     /* (W) battery ohmic + RC dissipation */
-    double p_batt_stored;                   /* (W) rate of change of stored battery energy */
+    double p_batt_stored;                   /* (W) change of stored_energy() over the interval / dt */
 
     // --- coulomb counter (onboard estimate) and sensor error state ---
     double soc_est;                         /* (--) coulomb-counter SoC estimate (eps.batt_soc_est) */
@@ -72,6 +72,8 @@ public:
     double cell_ocv(double s) const;
     // Integral of the cell OCV over SoC from 0 to s (V); stored chemical energy = capacity * this.
     double cell_ocv_integral(double s) const;
+    // Cell OCV slope dOCV/dSoC (V) of the segment that SoC s moves into (rising = charging).
+    double ocv_slope(double s, bool rising) const;
     // Cell ohmic and charge-transfer resistances (ohm) at temperature temp_k, Arrhenius.
     double cell_r0(double temp_k) const;
     double cell_rct(double temp_k) const;
