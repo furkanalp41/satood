@@ -23,8 +23,8 @@ Out-of-Distribution Fault Detection in Satellite Telemetry
 > **Revision note (2026-10-28):** this paragraph was rewritten by Claude Code after Furkan's #63 review
 > (official PHM rules: single paragraph, at least 300 words, no abbreviations, footnotes, references or
 > equations; wording fixes for sensor-fault magnitudes, fault propagation and "to our knowledge"). Büşra had
-> approved the earlier 265-word, four-paragraph version; **her final read of this version is pending.** Content
-> and claims are unchanged; no new result or finding was added. Choices to confirm: the benchmark name SatOOD
+> approved the earlier 265-word, four-paragraph version; **she approved this version on 2026-10-28, including the three choices below.** Content
+> and claims are unchanged; no new result or finding was added. Choices (approved): the benchmark name SatOOD
 > is left out of the body because it abbreviates "satellite out-of-distribution" (re-add it if the name is
 > treated as a proper noun); "composite F1" is written "composite F-score"; "50 channels at 1 Hz" is
 > written "fifty telemetry channels sampled once per second".
