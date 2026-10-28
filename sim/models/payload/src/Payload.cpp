@@ -12,10 +12,13 @@ constexpr double kCelsius = 273.15;  // K
 
 Payload::Payload()
     // Values and sources: docs/notes/PAYLOAD_MODEL.md. Default schedule covers the 2-orbit nominal run
-    // (11 400 s): one imaging window per orbit in sunlight, one ground pass per orbit.
+    // (11 400 s): one imaging window per orbit, one ground pass per orbit. The imaging windows lie in
+    // sunlight: the nominal run's eclipses are [1360, 3470) and [7030, 9140) s (adcs.sun_valid = 0), so
+    // optical imaging there would be unphysical and would hide the imaging -> nadir -> panel-angle -> power
+    // coupling.
     : imaging_count(2),
-      imaging_start{1500.0, 7200.0},
-      imaging_end{1800.0, 7500.0},
+      imaging_start{500.0, 6170.0},
+      imaging_end{800.0, 6470.0},
       pass_count(2),
       pass_start{3000.0, 8700.0},
       pass_end{3600.0, 9300.0},
@@ -64,8 +67,8 @@ void Payload::step(double dt, double t, const ModeCommand& cmd, const PowerState
     request.imaging_window = imaging_window;
     request.downlink_window = pass;
 
-    // Payload state: off in SAFE (power-cycled, which also clears a latch-up), imaging only when FSW is in
-    // IMAGING and allows it, standby otherwise.
+    // Payload state: off in SAFE (power-cycled, which clears a latch-up only while SAFE lasts: an active C5
+    // returns on exit), imaging only when FSW is in IMAGING and allows it, standby otherwise.
     if (safe) state = PL_OFF;
     else if (imaging_window && cmd.mode == MODE_IMAGING && cmd.payload_enable) state = PL_IMAGING;
     else state = PL_STANDBY;

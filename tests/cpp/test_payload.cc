@@ -1,5 +1,5 @@
 // Payload + communications tests (T17): state machine, transmitter, data-buffer balance, overflow,
-// latch-up signature, FI-07 neutrality, detector lag, channel ownership and determinism.
+// buffer lower bound, latch-up signature, FI-07 neutrality, detector lag, channel ownership and determinism.
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -118,6 +118,62 @@ TEST(Payload, FullBufferDropsDataAndFillStaysAtMostOne) {
     EXPECT_DOUBLE_EQ(rig.pl.data_dropped, 300.0 * rig.pl.imaging_rate - 1000.0);
     EXPECT_LE(rig.meas.value[CH_PL_BUFFER_FILL], 1.0);
     EXPECT_NEAR(rig.pl.data_generated, rig.pl.data_downlinked + rig.pl.buffer + rig.pl.data_dropped, 1e-9);
+}
+
+TEST(Payload, PassLargerThanStoredDataNeverDrivesBufferNegative) {
+    // Lower bound of the buffer: with imaging_rate = 5 a window stores 1500 Mbit, while a 600 s pass can
+    // send 6000 Mbit, so the transmitter runs out of data mid-pass and must send only what is stored.
+    Rig rig;
+    rig.pl.imaging_rate = 5.0;
+    rig.cmd.mode = MODE_IMAGING;
+    while (rig.t < 11400.0) {
+        rig.step();
+        const Payload& p = rig.pl;
+        ASSERT_GE(p.buffer, 0.0) << "t = " << rig.t;
+        ASSERT_GE(rig.meas.value[CH_PL_BUFFER_FILL], 0.0) << "t = " << rig.t;
+        ASSERT_LE(rig.meas.value[CH_PL_BUFFER_FILL], 1.0) << "t = " << rig.t;
+        ASSERT_NEAR(p.data_generated, p.data_downlinked + p.buffer + p.data_dropped, 1e-9);
+    }
+    const Payload& p = rig.pl;
+    EXPECT_DOUBLE_EQ(p.data_generated, 2 * 300.0 * 5.0);
+    EXPECT_DOUBLE_EQ(p.data_downlinked, p.data_generated);  // sent = produced, not pass capacity
+    EXPECT_EQ(p.buffer, 0.0);
+    EXPECT_EQ(p.data_dropped, 0.0);
+}
+
+TEST(Payload, BufferFillChannelIsTheStateAtTimeT) {
+    // Channels are written for time t, before the buffer is integrated over [t, t + dt]: imaging from
+    // t = 0, the first sample must still read an empty buffer.
+    Rig rig;
+    rig.pl.imaging_start[0] = 0.0;
+    rig.cmd.mode = MODE_IMAGING;
+    rig.step();
+    EXPECT_EQ(rig.pl.state, PL_IMAGING);
+    EXPECT_EQ(rig.meas.value[CH_PL_BUFFER_FILL], 0.0);  // t = 0
+    EXPECT_DOUBLE_EQ(rig.pl.buffer, rig.pl.imaging_rate);  // [0, 1] s already integrated
+    rig.step();
+    EXPECT_DOUBLE_EQ(rig.meas.value[CH_PL_BUFFER_FILL], rig.pl.imaging_rate / rig.pl.buffer_capacity);  // t = 1
+}
+
+TEST(Payload, DetectorNoiseIsDrawnOnEverySample) {
+    // One normal draw per call from Stream::Payload, whatever the state (standby, imaging, standby), so the
+    // stream position never depends on the schedule.
+    Rig rig;
+    rig.cmd.mode = MODE_IMAGING;
+    satood::Rng ref(rig.pl.seed, satood::Stream::Payload);
+    bool saw_standby = false, saw_imaging = false;
+    while (rig.t < 1000.0) {
+        const double temp = rig.pl.detector_temp;  // value at t, before the lag is integrated
+        rig.step();
+        saw_standby |= rig.pl.state == PL_STANDBY;
+        saw_imaging |= rig.pl.state == PL_IMAGING;
+        // 1e-12 absorbs rounding (contraction); a skipped or extra draw shifts the sample by ~0.1 K.
+        ASSERT_NEAR(rig.meas.value[CH_PL_DETECTOR_TEMP], temp - 273.15 + rig.pl.detector_noise * ref.normal(),
+                    1e-12)
+            << "t = " << rig.t;
+    }
+    EXPECT_TRUE(saw_standby);
+    EXPECT_TRUE(saw_imaging);
 }
 
 TEST(Payload, LatchupAddsCurrentTimesBusVoltageAndSafeClearsIt) {
