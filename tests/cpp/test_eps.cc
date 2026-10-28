@@ -143,7 +143,7 @@ TEST(Eps, Sim07OrbitEnergyBalanceWithinOnePercent) {
     const double d_e = rig.eps.stored_energy() - e0;
     const double err = in - load - d_e - loss;  // J (dt = 1 s)
     EXPECT_LT(std::abs(err) / throughput, 0.01) << "error " << err << " J of " << throughput << " J";
-    EXPECT_LT(std::abs(err) / throughput, 1e-3);  // in practice ZOH error is far below the 1 % requirement
+    EXPECT_LT(std::abs(err) / throughput, 1e-8);  // interval-mean bus balance: measured 3e-14 (round-off)
     EXPECT_EQ(rig.eps.load_shed, SHED_NONE);
 }
 
