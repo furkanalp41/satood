@@ -1,7 +1,7 @@
 """Sonu-hizalı pencereleme (ML-03 — docs/ARCHITECTURE.md §7.1, EVALUATION_PROTOCOL §1).
 
 `t_end` anında biten pencere yalnız `[t_end - L + 1, t_end]` satırlarını içerir (gelecek yok); skor ve etiket
-`t_end`'e aittir. Isınma (`t < warmup_s`) ve her koşunun ilk `L - 1` saniyesinde biten pencere üretilmez.
+`t_end`'e aittir. Pencereler ısınma örneği içermez: ilk bitiş `t_end = warmup_s + L - 1` (EVALUATION_PROTOCOL §1).
 Pencereler kopyalanmaz: koşu başına normalize dizi tutulur, pencere bir dilim görünümüdür (view).
 Model girdisinde yalnız telemetri kanalları vardır; etiket sütunları kanal olarak seçilemez (kural 4).
 """
@@ -15,12 +15,11 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from satood.data.normalize import Normalizer
+from satood.data.normalize import DEFAULT_WARMUP_S, Normalizer, check_regular_1hz
 from satood.io import load_run
 from satood.schema_gen import CHANNEL_INDEX, CHANNEL_NAMES, LABEL_COLUMNS
 
 DEFAULT_L = 128
-DEFAULT_WARMUP_S = 600.0
 
 
 class Window(NamedTuple):
@@ -80,8 +79,10 @@ class WindowDataset:
             data = load_run(Path(root) / "runs" / rid)
             x = np.ascontiguousarray(normalizer.transform(data.telemetry)[:, self.channel_idx])
             t = data.telemetry["t"].to_numpy(np.float64)
-            valid = np.flatnonzero((t >= warmup_s) & (np.arange(len(t)) >= L - 1))
-            first = int(valid[0]) if len(valid) else len(t)
+            check_regular_1hz(rid, t)
+            # pencerenin İLK satırı ısınma sonrası olmalı: t[e - L + 1] ≥ warmup_s
+            valid = np.flatnonzero(t >= warmup_s) + (L - 1)
+            first = int(valid[0]) if len(valid) and valid[0] < len(t) else len(t)
             run = _Run(rid, x, t, data.labels["fault_active"].to_numpy(np.int8),
                        data.labels["fault_family"].to_numpy(np.int16), first)
             ends = np.arange(first, len(t), stride)
@@ -110,10 +111,14 @@ class WindowDataset:
 
     def iter_run(self, run_id: str) -> tuple[np.ndarray, pd.DataFrame]:
         """Bir koşunun stride-1 pencereleri (test/skorlama): görünüm [m, L, C] + her pencerenin t_end/etiketleri."""
-        run = next(r for r in self.runs if r.run_id == run_id)
-        view = np.lib.stride_tricks.sliding_window_view(run.x, self.L, axis=0).transpose(0, 2, 1)
+        run = next((r for r in self.runs if r.run_id == run_id), None)
+        if run is None:
+            raise KeyError(f"{run_id}: bu veri kümesinde yok")
         ends = np.arange(run.first_end, len(run.t))
         meta = pd.DataFrame({"t_end": run.t[ends], "y_active": run.active[ends], "y_family": run.family[ends]})
+        if len(ends) == 0:  # koşu ısınma + L'den kısa: pencere yok
+            return np.zeros((0, self.L, len(self.channels)), np.float32), meta
+        view = np.lib.stride_tricks.sliding_window_view(run.x, self.L, axis=0).transpose(0, 2, 1)
         return view[run.first_end - self.L + 1 :], meta  # dilim → görünüm (fancy index kopyalardı)
 
     def arrays(self) -> tuple[np.ndarray, np.ndarray, pd.DataFrame]:

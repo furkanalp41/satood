@@ -45,7 +45,8 @@ def norm(mock_root, nominal_ids) -> Normalizer:
 # --- normalizasyon (kural 2) ---------------------------------------------------------------------------------
 
 def test_train_nominal_is_standardized_and_flags_scaled(mock_root, nominal_ids, norm):
-    x = np.concatenate([norm.transform(load_run(mock_root / "runs" / r).telemetry) for r in nominal_ids[:3]])
+    tel = [load_run(mock_root / "runs" / r).telemetry for r in nominal_ids[:3]]
+    x = np.concatenate([norm.transform(t[t["t"] >= 600.0]) for t in tel])  # istatistik ısınma sonrasından
     for j, ch in enumerate(CHANNELS):
         if ch["kind"] == "flag":
             assert x[:, j].min() >= 0.0 and x[:, j].max() <= 1.0, ch["name"]
@@ -81,12 +82,46 @@ def test_faulty_label_rejected_even_without_index(tmp_path):
         Normalizer.fit(tmp_path, ["run_00000"])
 
 
-def test_stats_ignore_runs_outside_the_fit_list(mock_root, nominal_ids, norm):
-    # Aynı fit listesi → bit-aynı istatistik; başka koşular (test/faulty) hiçbir şeyi değiştirmez.
+def test_stats_independent_of_run_order(mock_root, nominal_ids, norm):
     again = Normalizer.fit(mock_root, list(reversed(nominal_ids[:3])))
     np.testing.assert_array_equal(again.offset, norm.offset)
     np.testing.assert_array_equal(again.scale, norm.scale)
     assert again.meta["runs_hash"] == norm.meta["runs_hash"]
+
+
+def test_warmup_rows_excluded_from_stats(tmp_path):
+    # Isınmadaki geçici dönem (yönelim yerleşmesi) ölçeği bozmamalı: t < 600 satırlarını bozmak hiçbir şeyi değiştirmez.
+    run = generate_run("run_00000", seed=3, duration_s=1300)
+    write_run(tmp_path / "a", run)
+    run.telemetry.loc[run.telemetry["t"] < 600.0, "adcs.gyro_x"] += 50.0
+    write_run(tmp_path / "b", run)
+    a = Normalizer.fit(tmp_path / "a", ["run_00000"])
+    b = Normalizer.fit(tmp_path / "b", ["run_00000"])
+    np.testing.assert_array_equal(a.offset, b.offset)
+    np.testing.assert_array_equal(a.scale, b.scale)
+    assert a.meta["n_samples"] == 1300 - 600 and a.meta["warmup_s"] == 600.0
+
+
+def test_meta_records_fit_runs_and_guards_eval_sets(mock_root, nominal_ids, norm):
+    assert norm.meta["run_ids"] == sorted(nominal_ids[:3])
+    assert "dataset_version" in norm.meta  # mock'ta manifest yok → None
+    norm.check_not_fitted_on(nominal_ids[3:])
+    with pytest.raises(ValueError, match="sızıntı"):
+        norm.check_not_fitted_on([nominal_ids[3], nominal_ids[0]])
+
+
+def test_duplicate_runs_rejected_by_fit(mock_root, nominal_ids):
+    with pytest.raises(ValueError, match="tekrar"):
+        Normalizer.fit(mock_root, [nominal_ids[0], nominal_ids[0]])
+
+
+def test_irregular_time_axis_rejected(tmp_path):
+    run = generate_run("run_00000", seed=4, duration_s=1300)
+    run.telemetry = run.telemetry.drop(index=700).reset_index(drop=True)
+    run.labels = run.labels.drop(index=700).reset_index(drop=True)
+    write_run(tmp_path, run)
+    with pytest.raises(ValueError, match="1 Hz"):
+        Normalizer.fit(tmp_path, ["run_00000"])
 
 
 def test_save_load_roundtrip(tmp_path, norm):
@@ -116,12 +151,15 @@ def test_windows_are_end_aligned_and_use_no_future(mock_root, nominal_ids, norm)
 def test_warmup_first_window_and_stride(mock_root, nominal_ids, norm):
     ds = WindowDataset(mock_root, nominal_ids[:2], norm, L=L, stride=8, warmup_s=600.0)
     ends = np.array([ds[i].t_end for i in range(len(ds))])
-    assert ends.min() >= 600.0 and ends.min() >= L - 1
+    assert ends.min() == 600.0 + L - 1  # pencereler ısınma örneği içermez (EVALUATION_PROTOCOL §1)
     per_run = [ends[[ds[i].run_id == r for i in range(len(ds))]] for r in nominal_ids[:2]]
     for e in per_run:
-        assert e[0] == 600.0 and np.all(np.diff(e) == 8)
+        assert e[0] == 600.0 + L - 1 and np.all(np.diff(e) == 8)
     big_l = WindowDataset(mock_root, nominal_ids[:1], norm, L=700, stride=8, warmup_s=600.0)
-    assert big_l[0].t_end == 699.0  # ilk L-1 saniye ısınmadan uzunsa o belirler
+    assert big_l[0].t_end == 1299.0
+    raw_t = load_run(mock_root / "runs" / nominal_ids[0]).telemetry["t"].to_numpy()
+    e = int(ds[0].t_end)
+    assert raw_t[e - L + 1] >= 600.0  # ilk satır ısınma sonrası
 
 
 def test_window_never_spans_two_runs(mock_root, nominal_ids, norm):
@@ -152,6 +190,16 @@ def test_iter_run_is_a_view_matching_getitem(mock_root, nominal_ids, norm):
     for i in (0, 17, len(ds) - 1):
         np.testing.assert_array_equal(view[i], ds[i].x)
         assert meta["t_end"].iloc[i] == ds[i].t_end
+
+
+def test_iter_run_errors_and_short_runs(tmp_path, mock_root, nominal_ids, norm):
+    ds = WindowDataset(mock_root, nominal_ids[:1], norm, L=L, stride=1)
+    with pytest.raises(KeyError, match="yok"):
+        ds.iter_run("run_99999")
+    write_run(tmp_path, generate_run("run_00000", seed=5, duration_s=600 + L - 1))  # tek pencere bile sığmaz
+    short = WindowDataset(tmp_path, ["run_00000"], norm, L=L, stride=1)
+    view, meta = short.iter_run("run_00000")
+    assert len(short) == 0 and view.shape == (0, L, len(CHANNEL_NAMES)) and len(meta) == 0
 
 
 def test_arrays_copy_with_meta(mock_root, faulty_ids, norm):

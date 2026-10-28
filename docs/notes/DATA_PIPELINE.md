@@ -17,7 +17,8 @@ Kod: `python/satood/data/` (`Normalizer`, `WindowDataset`, `check_disjoint`, `se
 
 ```
 t_end anındaki pencere = normalize telemetri satırları [t_end − L + 1, t_end]   (gelecek yok)
-ilk pencere: t_end ≥ max(warmup_s = 600, L − 1)          L = 128, stride: eğitim 8, test 1
+ilk pencere: t_end = warmup_s + L − 1 (ısınma örneği yok)   warmup_s = 600, L = 128 → 727 s; stride: eğitim 8, test 1
+normalizasyon: yalnız t ≥ warmup_s satırları; t 1 Hz ve boşluksuz olmalı (aksi hata)
 x: np.ndarray [L, C] float32 (görünüm)   C = 50 (varsayılan) ya da channels alt kümesi
 y_active, y_family: bitiş anındaki etiket   run_id, t_end: skorun atanacağı an
 ```
@@ -28,7 +29,8 @@ y_active, y_family: bitiş anındaki etiket   run_id, t_end: skorun atanacağı 
 from satood.data import Normalizer, WindowDataset, check_disjoint
 
 check_disjoint(train=train_ids, val=val_ids, test=test_ids)        # kural 1 (listeler T32'den)
-norm = Normalizer.fit(root, train_nominal_ids)                       # kural 2
+norm = Normalizer.fit(root, train_nominal_ids)                       # kural 2 (t ≥ 600 s satırları)
+norm.check_not_fitted_on(val_ids + test_ids)                         # fit listesi meta['run_ids']'te
 norm.save(out / "normalizer.json")
 
 train = WindowDataset(root, train_ids, norm, L=128, stride=8)
@@ -46,9 +48,9 @@ view, meta = test.iter_run(run_id)  # stride-1 görünüm [m, L, C] + t_end / et
 | Adım | Sonuç |
 |---|---|
 | `Normalizer.fit` (12 nominal koşu) | 0,05 s |
-| Eğitim `WindowDataset` (12 koşu, stride 8) | 16 200 pencere (koşu başına 1350), ilk `t_end` = 600 s, `(128, 50) float32` |
+| Eğitim `WindowDataset` (12 koşu, stride 8) | 16 020 pencere (koşu başına 1335), ilk `t_end` = 727 s, `(128, 50) float32` |
 | `arrays()` | 415 MB kopya. Tam veri kümesinde (~1600 eğitim koşusu) ~55 GB olur → büyük modeller `__getitem__`/`iter_run` ile akış kullanmalı |
-| Test (10 faulty koşu, stride 1) | 108 000 pencere; tek koşunun görünümü `(10800, 128, 50)`, ek bellek yok |
+| Test (10 faulty koşu, stride 1) | 106 730 pencere; tek koşunun görünümü `(10673, 128, 50)`, ek bellek yok |
 
 ## Sınırlamalar / sonraki adımlar
 - Koşular bellekte normalize edilmiş tutulur (koşu başına ~2,3 MB). Tam veri kümesinde ~6 GB; gerekirse koşu bazlı
