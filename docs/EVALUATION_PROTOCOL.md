@@ -6,7 +6,8 @@ Uygulama: `python/satood/metrics/`. Her metrik için birim testi zorunludur (ell
 
 Pencereler **sonu-hizalıdır**: `t` anındaki skor yalnızca `[t − L + 1, t]` verisini kullanır.
 Merkez-hizalı pencere geleceği görür ve tespit gecikmesini yapay olarak küçültür — yasak.
-Isınma (`t < 600 s`) ve her koşunun ilk `L` saniyesi değerlendirme dışıdır.
+Isınma (`t < 600 s`) değerlendirme dışıdır ve pencereler ısınma örneği içermez: ilk bitiş = warmup + L − 1
+(L = 128 → `t_end` = 727 s). Normalizasyon istatistikleri de yalnız `t ≥ 600 s` satırlarından hesaplanır.
 
 ## 2. Alarm üretimi
 
