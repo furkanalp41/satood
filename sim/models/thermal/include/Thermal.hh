@@ -45,7 +45,8 @@ public:
     // (dt, "scheduled") at P40 from t = 0: th.* channels (degC) and th.heater_on.
     void measure(MeasurementFrame& meas);
 
-    // Earth view factor of a flat face whose outward normal makes cos_nadir with the nadir direction.
+    // Earth view factor of a one-sided flat face whose outward normal makes cos_nadir with the nadir
+    // direction (exact plate - sphere form: full view cos(theta)/H^2, partial view, no view 0).
     static double earth_view_factor(double cos_nadir, double r_norm);
     // Total stored heat sum(C_i T_i) (J), for conservation tests.
     double stored_heat() const;

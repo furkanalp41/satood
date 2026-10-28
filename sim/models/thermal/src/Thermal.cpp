@@ -23,17 +23,20 @@ void link(double (&g)[TH_NODE_COUNT][TH_NODE_COUNT], int i, int j, double value)
 }  // namespace
 
 ThermalParams::ThermalParams()
-    // 3U body 0.1 x 0.1 x 0.34 m; values and sources: docs/notes/THERMAL_MODEL.md section 3.
-    : face_area{0.034, 0.034, 0.034, 0.034, 0.01, 0.01},
-      face_alpha{0.58, 0.32, 0.58, 0.58, 0.32, 0.32},
-      face_eps{0.50, 0.16, 0.50, 0.50, 0.16, 0.16},
+    // 6U body 0.1 x 0.226 x 0.366 m (x, y, z; z long axis), 8 kg (ARCHITECTURE 4.1). Cell faces: area-
+    // weighted mix of solar cells (0.91/0.85) and chromic anodise (0.32/0.16) by cell coverage (+X 0.5838,
+    // +-Y 0.6597). -X low-emittance VDA tape, +Z (sun-facing in sun pointing) black anodise, -Z chromic
+    // anodise. Capacities: 7.35 kg thermally effective mass. docs/notes/THERMAL_MODEL.md section 3.
+    : face_area{0.082716, 0.082716, 0.036600, 0.036600, 0.022600, 0.022600},
+      face_alpha{0.6644, 0.12, 0.7092, 0.7092, 0.88, 0.32},
+      face_eps{0.5628, 0.04, 0.6152, 0.6152, 0.88, 0.16},
       subtract_panel{1, 1, 1, 0},
-      capacity{225.0, 225.0, 225.0, 225.0, 72.0, 72.0, 300.0, 300.0, 1080.0, 540.0},
+      capacity{538.0, 538.0, 269.0, 269.0, 179.0, 179.0, 333.0, 720.0, 2512.0, 840.0},
       conductance{},
-      internal_rad_area{0.02, 0.03, 0.03, 0.02},
+      internal_rad_area{0.02, 0.035, 0.06, 0.025},
       internal_rad_t_ref(293.15),
       temp0{293.15, 293.15, 293.15, 293.15, 293.15, 293.15, 293.15, 293.15, 293.15, 293.15},
-      heater_power(2.5),
+      heater_power(3.0),
       seed(1),
       face_temp_noise(0.2),
       internal_temp_noise(0.1) {
@@ -59,10 +62,24 @@ ThermalParams::ThermalParams()
 Thermal::Thermal() : temp{}, heater_on(0), g_eff{}, q_solar{}, q_albedo{}, q_ir{}, q_panel{}, q_space{} {}
 
 double Thermal::earth_view_factor(double cos_nadir, double r_norm) {
-    // Flat plate at radius r: rho^2 (1 + cos theta) / 2 matches the exact nadir value rho^2 and is zero
-    // facing zenith (docs/notes/THERMAL_MODEL.md: approximation in between).
-    const double rho = satood::kREarth / r_norm;
-    return rho * rho * 0.5 * (1.0 + std::clamp(cos_nadir, -1.0, 1.0));
+    // Flat plate - sphere view factor (one-sided plate at distance r from the Earth centre, normal at angle
+    // theta from nadir; H = r / R_E, Earth half-angle phi = asin(1/H)). docs/notes/THERMAL_MODEL.md section 2.
+    //   full view     theta <= pi/2 - phi:  F = cos(theta) / H^2
+    //   partial view  |theta - pi/2| < phi: closed form below (edge-on, theta = pi/2: 0.267 at 500 km)
+    //   no view       theta >= pi/2 + phi:  F = 0
+    const double h = r_norm / satood::kREarth;
+    if (h <= 1.0) return 0.0;
+    const double c = std::clamp(cos_nadir, -1.0, 1.0);
+    const double h2 = h * h;
+    const double x = std::sqrt(h2 - 1.0);  // H cos(phi)
+    if (c >= 1.0 / h) return c / h2;       // cos(theta) >= cos(pi/2 - phi) = sin(phi) = 1/H
+    if (c <= -1.0 / h) return 0.0;
+    const double s = std::sqrt(1.0 - c * c);  // sin(theta) > cos(phi) = x/H in the partial region
+    const double f = 0.5 - std::asin(std::min(1.0, x / (h * s))) / satood::kPi +
+                     (c * std::acos(std::clamp(-x * c / s, -1.0, 1.0)) -
+                      x * std::sqrt(std::max(0.0, 1.0 - h2 * c * c))) /
+                         (satood::kPi * h2);
+    return std::max(0.0, f);
 }
 
 double Thermal::stored_heat() const {
@@ -82,7 +99,9 @@ double Thermal::min_time_constant() const {
 }
 
 void Thermal::thermostat(const ModeCommand& cmd, const ComponentFaults& faults, PowerDemand& demand) {
-    // Hysteresis on the battery temperature; thresholds are FSW-commanded (ModeCommand).
+    // Hysteresis on the TRUE battery temperature (mechanical/analogue thermostat on the pack): a th.t_batt
+    // sensor fault does not reach the heater, and heater_on stays 1 while EPS sheds the heater load.
+    // Thresholds are FSW-commanded (ModeCommand).
     if (temp[TH_BATT] < cmd.heater_on_temp) heater_on = 1;
     else if (temp[TH_BATT] > cmd.heater_off_temp) heater_on = 0;
     if (faults.heater_stuck_on) heater_on = 1;  // C4: switch welded closed

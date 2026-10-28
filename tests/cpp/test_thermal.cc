@@ -1,5 +1,6 @@
-// Thermal model tests (T16): analytic radiator, energy conservation, panel electrical power, thermostat and
-// heater_stuck_on, coating hook (FI-07 + C6), two-orbit nominal profile, stability, sensors.
+// Thermal model tests (T16): plate-sphere Earth view factor, eclipse / albedo / Earth IR terms, analytic
+// radiator, energy conservation, panel electrical power, thermostat and heater_stuck_on, coating hook
+// (FI-07 + C6), two-orbit nominal profile, stability, sensors (noise on every node every sample).
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -81,11 +82,84 @@ TEST(Thermal, StepIsStableMinTimeConstantFarAboveOneSecond) {
     EXPECT_GT(rig.th.min_time_constant(), 20.0);
 }
 
-TEST(Thermal, EarthViewFactorLimits) {
-    const double rho2 = std::pow(satood::kREarth / kRadius, 2);
-    EXPECT_NEAR(Thermal::earth_view_factor(1.0, kRadius), rho2, 1e-12);  // facing nadir: exact
-    EXPECT_EQ(Thermal::earth_view_factor(-1.0, kRadius), 0.0);           // facing zenith
-    EXPECT_NEAR(Thermal::earth_view_factor(0.0, kRadius), 0.5 * rho2, 1e-12);
+TEST(Thermal, EarthViewFactorMatchesPlateSphere) {
+    const double h = kRadius / satood::kREarth;  // 1.0784 at 500 km
+    const double rho2 = 1.0 / (h * h);
+    EXPECT_NEAR(Thermal::earth_view_factor(1.0, kRadius), rho2, 1e-12);  // facing nadir: 1/H^2 = 0.860
+    EXPECT_NEAR(rho2, 0.86, 1e-3);
+    // Edge-on: (1/pi)[atan(1/sqrt(H^2-1)) - sqrt(H^2-1)/H^2] = 0.267 (PR #61 review)
+    const double x = std::sqrt(h * h - 1.0);
+    const double f90 = (std::atan(1.0 / x) - x / (h * h)) / satood::kPi;
+    EXPECT_NEAR(Thermal::earth_view_factor(0.0, kRadius), f90, 1e-12);
+    EXPECT_NEAR(Thermal::earth_view_factor(0.0, kRadius), 0.267, 1e-3);
+    EXPECT_EQ(Thermal::earth_view_factor(-1.0, kRadius), 0.0);  // facing zenith
+    // Partial view region checked against an independent quadrature over the Earth disc (THERMAL_MODEL.md).
+    EXPECT_NEAR(Thermal::earth_view_factor(std::cos(80.0 * satood::kPi / 180.0), kRadius), 0.34541, 1e-4);
+    EXPECT_NEAR(Thermal::earth_view_factor(std::cos(110.0 * satood::kPi / 180.0), kRadius), 0.13365, 1e-4);
+    EXPECT_NEAR(Thermal::earth_view_factor(std::cos(150.0 * satood::kPi / 180.0), kRadius), 0.0024, 1e-4);
+    // Continuous at both region boundaries (theta = 90 deg -+ phi, cos = +-1/H) and monotone in between.
+    for (double sgn : {1.0, -1.0}) {
+        const double c = sgn / h;
+        EXPECT_NEAR(Thermal::earth_view_factor(c + 1e-9, kRadius), Thermal::earth_view_factor(c - 1e-9, kRadius),
+                    1e-6);
+    }
+    EXPECT_EQ(Thermal::earth_view_factor(-1.0 / h - 1e-9, kRadius), 0.0);
+    double prev = 0.0;
+    for (int k = 0; k <= 200; ++k) {
+        const double f = Thermal::earth_view_factor(-1.0 + k / 100.0, kRadius);
+        EXPECT_GE(f, prev - 1e-15);
+        prev = f;
+    }
+}
+
+TEST(Thermal, EclipseZeroesDirectSolarOnEveryFace) {
+    Rig lit, dark;
+    for (Rig* r : {&lit, &dark}) {
+        const double s = 1.0 / std::sqrt(3.0);  // Sun on +X, +Y, +Z at once
+        for (int i = 0; i < 3; ++i) r->att.sun_b[i] = s;
+        r->att.nadir_b[2] = -1.0;
+    }
+    dark.env.eclipse = 1.0;
+    lit.step();
+    dark.step();
+    for (int f : {TH_PX, TH_PY, TH_PZ}) EXPECT_GT(lit.th.q_solar[f], 1.0) << f;
+    for (int f = 0; f < TH_FACE_COUNT; ++f) EXPECT_EQ(dark.th.q_solar[f], 0.0) << f;
+}
+
+TEST(Thermal, AlbedoAtSubsolarPointOnNadirFace) {
+    // Sun at the zenith of the sub-satellite point: -n_nadir . s = 1, -Z faces nadir (F = 1/H^2).
+    Rig rig;
+    rig.att.nadir_b[2] = -1.0;
+    rig.att.sun_b[0] = 0.0;
+    rig.att.sun_b[2] = 1.0;
+    rig.step();
+    const ThermalParams& p = rig.th.p;
+    const double h = kRadius / satood::kREarth;
+    const double expected =
+        p.face_alpha[TH_MZ] * rig.env.albedo_coeff * rig.env.solar_flux * p.face_area[TH_MZ] / (h * h);
+    EXPECT_NEAR(rig.th.q_albedo[TH_MZ], expected, 1e-12 * expected);
+    EXPECT_EQ(rig.th.q_albedo[TH_PZ], 0.0);  // zenith face sees no Earth
+    const double ir = p.face_eps[TH_MZ] * rig.env.earth_ir_flux * p.face_area[TH_MZ] / (h * h);
+    EXPECT_NEAR(rig.th.q_ir[TH_MZ], ir, 1e-12 * ir);
+}
+
+TEST(Thermal, DarkSubSatellitePointNoAlbedoIrUnchanged) {
+    // Spacecraft sunlit (eclipse 0) but the point below it past the terminator: solar zenith angle 100 deg.
+    Rig day, night;
+    for (Rig* r : {&day, &night}) r->att.nadir_b[2] = -1.0;
+    day.att.sun_b[0] = 0.0;
+    day.att.sun_b[2] = 1.0;
+    const double z = 100.0 * satood::kPi / 180.0;
+    night.att.sun_b[0] = std::sin(z);
+    night.att.sun_b[2] = std::cos(z);  // -n_nadir . s = cos(100 deg) < 0
+    day.step();
+    night.step();
+    for (int f = 0; f < TH_FACE_COUNT; ++f) {
+        EXPECT_EQ(night.th.q_albedo[f], 0.0) << f;
+        EXPECT_EQ(night.th.q_ir[f], day.th.q_ir[f]) << f;  // Earth IR independent of day/night
+    }
+    EXPECT_GT(day.th.q_albedo[TH_MZ], 0.0);
+    EXPECT_GT(night.th.q_ir[TH_MZ], 0.0);
 }
 
 TEST(Thermal, SingleNodeRadiatorMatchesAnalyticSteadyState) {
@@ -219,19 +293,43 @@ TEST(Thermal, TwoOrbitNominalProfileStaysInChannelRanges) {
     for (double beta_deg : {0.0, 17.4, 30.0}) {
         Rig rig;
         rig.nominal_heat();
-        int heater_steps = 0;
+        int heater_steps = 0, steps = 0, heater_offs = 0, prev = 0;
         for (int k = 1; k <= static_cast<int>(5 * kOrbitPeriod); ++k) {
             rig.orbit_geometry(k, beta_deg * satood::kPi / 180.0);
             rig.step();
-            if (k < 3 * kOrbitPeriod) continue;  // settle, then check two orbits
+            if (k < 3 * kOrbitPeriod) {  // settle, then check two orbits
+                prev = rig.th.heater_on;
+                continue;
+            }
+            ++steps;
             heater_steps += rig.th.heater_on;
+            if (prev && !rig.th.heater_on) ++heater_offs;  // battery reached heater_off_temp
+            prev = rig.th.heater_on;
             for (int i = 0; i < TH_NODE_COUNT; ++i) {
                 const double c = rig.th.temp[i] - 273.15;
                 ASSERT_GE(c, lo[i]) << "beta " << beta_deg << " node " << i << " t " << k;
                 ASSERT_LE(c, hi[i]) << "beta " << beta_deg << " node " << i << " t " << k;
             }
         }
-        EXPECT_GT(heater_steps, 0) << beta_deg;  // cold-biased design: the heater does work
+        EXPECT_GT(heater_steps, 0) << beta_deg;  // cold-biased design: the heater does work ...
+        EXPECT_LT(heater_steps, 0.9 * steps) << beta_deg;  // ... but is not saturated
+        EXPECT_GE(heater_offs, 2) << beta_deg;  // and the thermostat cycles (battery reaches 10 degC)
+    }
+}
+
+TEST(Thermal, SensorNoiseDrawnForEveryNodeOnEverySample) {
+    // Reference stream: the model must draw one normal per node, in node order, on every call.
+    Rig rig;
+    satood::Rng ref(rig.th.p.seed, satood::Stream::Thermal);
+    for (int call = 0; call < 50; ++call) {
+        rig.step();
+        rig.th.measure(rig.meas);
+        for (int i = 0; i < TH_NODE_COUNT; ++i) {
+            const double sigma = i < TH_FACE_COUNT ? rig.th.p.face_temp_noise : rig.th.p.internal_temp_noise;
+            const double residual = rig.meas.value[CH_TH_T_PX + i] - (rig.th.temp[i] - 273.15);
+            ASSERT_NEAR(residual, sigma * ref.normal(), 1e-9) << "call " << call << " node " << i;
+            ASSERT_NE(residual, 0.0);
+        }
     }
 }
 

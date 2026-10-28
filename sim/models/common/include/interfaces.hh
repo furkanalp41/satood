@@ -81,19 +81,23 @@ public:
     double soc_true;                  /* (--) true state of charge (truth, not telemetry) */
     double heat_to_node[TH_NODE_COUNT]; /* (W) electrical dissipation deposited per thermal node */
     double panel_power[PANEL_COUNT];  /* (W) electrical power extracted from each panel; thermal subtracts
-                                         it from that face's absorbed solar power (energy counted once) */
+                                         it from that face's absorbed solar power (energy counted once),
+                                         except PANEL_DEP: the hinged string is thermally isolated, neither
+                                         its absorption is added to +Z nor its power subtracted from it */
 
     PowerState()
         : bus_voltage(7.4), soc_true(1.0), heat_to_node{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, panel_power{0, 0, 0, 0} {}
 };
 
-// Thermal face node that carries each solar panel (the deployable string sits on the +Z face, v1).
+// Thermal face node that carries each solar panel. Body panels: the face whose absorbed solar power the panel's
+// electrical power is subtracted from. PANEL_DEP (hinged on +Z, thermally isolated, docs/INTERFACES.md 4.3):
+// TH_PZ is only the temperature EPS uses for its efficiency; thermal does not subtract its power.
 inline int panel_thermal_node(int panel) {
     switch (panel) {
         case PANEL_PX: return TH_PX;
         case PANEL_PY: return TH_PY;
         case PANEL_MY: return TH_MY;
-        default: return TH_PZ;  // PANEL_DEP
+        default: return TH_PZ;  // PANEL_DEP: temperature only (not subtracted, thermally isolated)
     }
 }
 

@@ -129,9 +129,10 @@ Panelin soğurduğu güneş gücünün bir kısmı elektriğe dönüşür, EPS'y
 yeniden ısı olur. Aynı enerjinin iki kez sayılmaması için:
 
 - EPS (T15) her panelden çektiği elektrik gücünü `PowerState.panel_power[p]`'ye yazar.
-- Isıl (T16) bu gücü panelin taşındığı yüzün soğurulan güneş gücünden düşer:
-  `Q_yüz = α·k_α·S·A·max(0, n̂·ŝ)·(1 − tutulma) − Σ_{p: panel_thermal_node(p) = yüz} panel_power[p] + …`
-- Eşleme `panel_thermal_node()`: `PANEL_PX → TH_PX`, `PANEL_PY → TH_PY`, `PANEL_MY → TH_MY`, `PANEL_DEP → TH_PZ`.
+- Isıl (T16) gövde panellerinin gücünü panelin taşındığı yüzün soğurulan güneş gücünden düşer:
+  `Q_yüz = α·k_α·S·A·max(0, n̂·ŝ)·(1 − tutulma) − Σ_{p ≠ DEP: panel_thermal_node(p) = yüz} panel_power[p] + …`
+- Eşleme `panel_thermal_node()`: `PANEL_PX → TH_PX`, `PANEL_PY → TH_PY`, `PANEL_MY → TH_MY`; `PANEL_DEP → TH_PZ`
+  yalnız sıcaklık içindir (aşağıdaki istisna).
 - **İstisna, açılır dizi (T16):** `PANEL_DEP` menteşeyle bağlı ve ısıl olarak yalıtık; üzerine düşen güneş ısıl ağa
   hiç girmez. Bu yüzden onun gücü +Z yüzünden **düşülmez** (`ThermalParams::subtract_panel`). Elektriği gövdeye
   gerçekten yeni enerji olarak girer ve yüklerde ısı olur. `panel_thermal_node(PANEL_DEP) = TH_PZ` yalnız EPS'nin
