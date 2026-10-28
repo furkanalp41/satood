@@ -7,6 +7,7 @@ LIBRARY DEPENDENCIES: ((telemetry/src/TelemetryBus.cpp))
 #ifndef SATOOD_TELEMETRY_BUS_HH
 #define SATOOD_TELEMETRY_BUS_HH
 
+#include "common/include/interfaces.hh"
 #include "telemetry/include/channels_gen.hh"
 
 class TelemetryBus {
@@ -21,6 +22,8 @@ public:
 
     TelemetryBus();
     void clear();
+    // (1.0, "scheduled") at P80 from t = 0: copy the (possibly faulted) measurement frame.
+    void pack(const MeasurementFrame& meas);
 };
 
 #endif
