@@ -34,8 +34,9 @@ tasks:
   - {id: T02, phase: F0, owner: furkan, weight: light, days: 1, title: "Model arayüz sözleşmesi + job sıralaması",
      area: interface, deps: [T01],
      desc: "init()/step(dt)/ölçüm yapıları, birim kuralları, S_define iskeleti ve P10..P80 fazları (ARCHITECTURE §4.2)."}
+  # done_by: ortak görevde payını bitirenler (issue diğer kişi bitirince kapanır)
   - {id: T04, phase: F0, owner: both, weight: light, days: 2, title: "Trick eğitimi (SIM_cannon tutorial) — ikimiz",
-     area: infra, deps: [T00],
+     area: infra, deps: [T00], done_by: [busra],
      desc: "Docker imajında Trick tutorial'ının ilk bölümleri: S_define, input.py, DR. Hedef: ikimiz de job/DR mantığını biliyoruz."}
   - {id: T03, phase: F0, owner: busra, weight: medium, days: 5, title: "Literatür taraması (≥15 kaynak) + ilgili çalışmalar notu",
      area: paper,

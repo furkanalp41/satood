@@ -38,7 +38,7 @@ AdcsDynamics::AdcsDynamics()
       residual_dipole{1e-3, 1e-3, 1e-3},
       gravity_gradient(1), q0{1, 0, 0, 0}, w0{0, 0, 0}, wheel_speed0{0, 0, 0}, q_b_i{1, 0, 0, 0},
       w_b{0, 0, 0}, wheel_speed{0, 0, 0}, wheel_torque{0, 0, 0}, wheel_friction_torque{0, 0, 0},
-      wheel_current{0, 0, 0}, mtq_dipole{0, 0, 0}, torque_ext{0, 0, 0}, h_inertial{0, 0, 0}, power_now(0.0),
+      wheel_current{0, 0, 0}, mtq_dipole{0, 0, 0}, torque_ext{0, 0, 0}, h_inertial{0, 0, 0}, impulse_inertial{0, 0, 0}, power_now(0.0),
       power_history{}, power_history_count(0), power_history_next(0), time(0.0) {}
 
 void AdcsDynamics::init(const EnvironmentOut& env, const PowerState& power, AttitudeState& att,
@@ -53,6 +53,7 @@ void AdcsDynamics::init(const EnvironmentOut& env, const PowerState& power, Atti
         wheel_current[j] = wheel_idle_current;
     }
     for (double& m : mtq_dipole) m = 0.0;
+    for (double& j : impulse_inertial) j = 0.0;
     time = 0.0;
     power_history_count = 0;
     power_history_next = 0;
@@ -106,7 +107,8 @@ void AdcsDynamics::step(double dt, const EnvironmentOut& env, const ActuatorComm
         return tau;
     };
 
-    auto f = [&](double, const std::array<double, 10>& x, std::array<double, 10>& dx) {
+    // States 10..12 accumulate the external angular impulse in the inertial frame (diagnostic only).
+    auto f = [&](double, const std::array<double, 13>& x, std::array<double, 13>& dx) {
         const Quat q{x[0], x[1], x[2], x[3]};
         const Vec3 w{x[4], x[5], x[6]};
         Vec3 h_wheels, a_u;
@@ -116,16 +118,21 @@ void AdcsDynamics::step(double dt, const EnvironmentOut& env, const ActuatorComm
             h_wheels += axes[k] * (wheel_inertia * x[7 + k]);
             a_u += axes[k] * u[k];
         }
-        const Vec3 w_dot = j_s_inv * (external(q.normalized()) - w.cross(j_total * w + h_wheels) - a_u);
+        const Quat q_unit = q.normalized();
+        const Vec3 tau_ext = external(q_unit);
+        const Vec3 w_dot = j_s_inv * (tau_ext - w.cross(j_total * w + h_wheels) - a_u);
         const Quat q_dot = satood::quat_derivative(q, w);
+        const Vec3 tau_i = q_unit.to_inertial(tau_ext);
         dx = {q_dot.w, q_dot.x, q_dot.y, q_dot.z, w_dot.x, w_dot.y, w_dot.z,
               u[0] / wheel_inertia - axes[0].dot(w_dot), u[1] / wheel_inertia - axes[1].dot(w_dot),
-              u[2] / wheel_inertia - axes[2].dot(w_dot)};
+              u[2] / wheel_inertia - axes[2].dot(w_dot), tau_i.x, tau_i.y, tau_i.z};
     };
 
-    std::array<double, 10> x{q_b_i[0], q_b_i[1], q_b_i[2], q_b_i[3], w_b[0], w_b[1], w_b[2],
-                             wheel_speed[0], wheel_speed[1], wheel_speed[2]};
-    satood::rk4_step<10>(f, time, dt, x);
+    std::array<double, 13> x{q_b_i[0], q_b_i[1], q_b_i[2], q_b_i[3], w_b[0], w_b[1], w_b[2],
+                             wheel_speed[0], wheel_speed[1], wheel_speed[2],
+                             impulse_inertial[0], impulse_inertial[1], impulse_inertial[2]};
+    satood::rk4_step<13>(f, time, dt, x);
+    for (int i = 0; i < 3; ++i) impulse_inertial[i] = x[10 + i];
     const Quat q = Quat{x[0], x[1], x[2], x[3]}.normalized();
     q.to(q_b_i);
     for (int i = 0; i < 3; ++i) w_b[i] = x[4 + i];
