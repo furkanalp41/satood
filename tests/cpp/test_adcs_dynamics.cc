@@ -278,3 +278,40 @@ TEST(AdcsDynamics, Deterministic) {
     for (int i = 0; i < 4; ++i) EXPECT_EQ(a.dyn.q_b_i[i], b.dyn.q_b_i[i]);
     for (int k = 0; k < RW_COUNT; ++k) EXPECT_EQ(a.dyn.wheel_speed[k], b.dyn.wheel_speed[k]);
 }
+
+namespace {
+
+// 60 s with gravity gradient, residual dipole and random MTQ / wheel commands held per 0.1 s.
+// Returns (|H(t) - H(0) - impulse|, |impulse|) for integration step dt (0.1 / n).
+std::pair<double, double> impulse_mismatch(double dt) {
+    AdcsDynamics d;
+    d.w0[0] = 0.01; d.w0[1] = -0.005;
+    EnvironmentOut env;
+    env.r_eci[0] = kREarth + 500.0e3; env.b_eci[1] = 2e-5; env.b_eci[2] = -3e-5;
+    PowerState power; AttitudeState att; PowerDemand demand; ActuatorCommand cmd; ComponentFaults faults;
+    d.init(env, power, att, demand);
+    double h0[3];
+    d.angular_momentum_inertial(h0);
+    Rng rng(5, Stream::Adcs);
+    const int sub = static_cast<int>(std::lround(0.1 / dt));
+    for (int k = 0; k < 600; ++k) {
+        for (double& m : cmd.mtq_dipole_cmd) m = rng.uniform(-0.2, 0.2);
+        for (double& t : cmd.rw_torque_cmd) t = rng.uniform(-1e-3, 1e-3);
+        for (int j = 0; j < sub; ++j) d.step(dt, env, cmd, faults, power, att, demand);
+    }
+    const Vec3 imp = Vec3::from(d.impulse_inertial);
+    return {(Vec3::from(d.h_inertial) - Vec3::from(h0) - imp).norm(), imp.norm()};
+}
+
+}  // namespace
+
+TEST(AdcsDynamics, MomentumChangeEqualsExternalImpulse) {
+    // Angular impulse theorem with all external torques on: H(t) - H(0) = integral of tau_ext dt.
+    const auto [e1, imp] = impulse_mismatch(0.1);
+    const auto [e2, imp2] = impulse_mismatch(0.05);
+    EXPECT_GT(imp, 1e-6);                 // external torques really acted (non-vacuous)
+    EXPECT_LT(e1 / imp, 1e-6);
+    EXPECT_GT(e1 / e2, 12.0);             // the mismatch is RK4 truncation error (~dt^4) ...
+    EXPECT_LT(e1 / e2, 20.0);             // ... not a modelling error
+    EXPECT_NEAR(imp2, imp, 1e-3 * imp);
+}

@@ -76,7 +76,7 @@ yorumudur.
 - Yöntem: 10 model × 4 skorlama fonksiyonu ızgarası (model ve skorlama bağımsız değiştiriliyor).
 - Değerlendirme: Mevcut metrikler olayları hesaba katmıyor ya da rastgele/hep-pozitif dedektörleri ayıramıyor → **composite F-score (Fc1)** önerisi. Dinamik skorlama statikten belirgin iyi; skorlama seçimi çoğu zaman model seçiminden önemli.
 - Genelleme/OOD: Belirlenemedi (abstract).
-- SatOOD için önemi: Ana metriğimiz composite F1'in birincil kaynağı. Kanal bazlı basit bir AE'nin güçlü çıkması AE baz çizgimiz için referans. (Fc1 tanımı — olay-recall ve nokta-precision'ın harmonik ortalaması — metin §4'ten bildiri öncesi teyit edilmeli.)
+- SatOOD için önemi: Ana metriğimiz composite F1'in birincil kaynağı. Kanal bazlı basit bir AE'nin güçlü çıkması AE baz çizgimiz için referans. (Fc1 tanımı **teyit edildi** (2026-10-26, T46): §VII-A Denk. 5, "harmonic mean of the time-wise precision, Pr_t and event-wise recall, Rec_e".)
 - Kaynak: Crossref abstract + arXiv 2109.11428 kaydı.
 - Büşra notu: İkisi de önemli; çünkü yangınları kaçırmamak kadar yanlış alarmları azaltmak da önemlidir ve Composite F1, modelin hem arızaları yakalamasını hem de gereksiz alarm vermemesini birlikte değerlendirir.
 

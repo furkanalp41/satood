@@ -10,7 +10,7 @@ Her gereksinimin doğrulama yöntemi: **T** test, **A** analiz, **İ** inceleme,
 | SIM-01 | Simülatör NASA Trick 25.1.1 üzerinde C++17 ile çalışır; `make sim` ile tek komutla derlenir. | Z | G |
 | SIM-02 | Yörünge: iki-cisim + J2, RK4; 2 yörüngede analitik periyottan sapma < %0.1. | Z | T |
 | SIM-03 | Tutulma süresi, verilen β açısı için analitik silindirik modelden ±%2 içinde. | Z | T |
-| SIM-04 | ADCS: rijit cisim + 3 RW + MTQ + gravity gradient; PD kontrolcü 600 s içinde < 1° hataya yakınsar. | Z | T |
+| SIM-04 | ADCS: rijit cisim + 3 RW + MTQ + gravity gradient; PD kontrolcü 600 s içinde < 1° hataya yakınsar. Sürekli rejim başarımı (güneşte medyan / p99, tutulma) `docs/notes/ADCS_FSW.md`'de karakterize edilir (güneş–B geometrisiyle sınırlı). | Z | T |
 | SIM-05 | Sensörler: gyro, magnetometre, güneş sensörü, RW takometresi; gürültü parametreleri belgeli. | Z | İ |
 | SIM-06 | EPS: panel gücü (geliş açısı, tutulma, sıcaklık, degradasyon), Li-ion ECM, bus, ≥ 5 yük kanalı. | Z | T |
 | SIM-07 | Enerji dengesi: bir yörüngede `∫P_gen − ∫P_load − ΔE_batt` hatası < %1. | Z | T |

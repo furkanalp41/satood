@@ -13,3 +13,7 @@ void TelemetryBus::clear() {
     fault_target = -1;
     fault_severity = 0.0;
 }
+
+void TelemetryBus::pack(const MeasurementFrame& meas) {
+    for (int i = 0; i < CH_COUNT; ++i) value[i] = meas.value[i];
+}
