@@ -44,6 +44,8 @@ public:
     double mtq_dipole[3];              /* (A*m2) applied magnetorquer dipole */
     double torque_ext[3];              /* (N*m) external torque, body frame (end of step) */
     double h_inertial[3];              /* (N*m*s) total angular momentum, inertial frame (diagnostic) */
+    double impulse_inertial[3];        /* (N*m*s) external angular impulse since t = 0, inertial (diagnostic,
+                                          integrated with the same RK4: dH/dt = tau_ext must hold) */
     double power_now;                  /* (W) ADCS electrical power over the last step (exact under ZOH) */
     double power_history[ADCS_POWER_HISTORY]; /* (W) ring buffer of per-step powers */
     int power_history_count;           /* (--) valid entries in power_history */

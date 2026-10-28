@@ -122,8 +122,12 @@ satellite telemetry, anomaly detection, fault injection, out-of-distribution gen
 \label{sec:discussion}
 % TODO (T61):
 % - Hangi aileler denetimli yöntemler için en zor ve neden (bağlaşım imzası)?
+% - Kapalı çevrim adım sensör arızasını GEÇİCİ imzaya dönüştürür: 8 sigma gyro bias -> yönelim/teker/güç geçişi,
+%   kestirici bias'ı 1-2 dk'da öğrenir (T14, docs/notes/ADCS_FSW.md). Tespit gecikmesi ve aile zorluğu için sonuç (#56)
+% - Nominal değişkenlik: att_err güneş-B geometrisiyle değişir (p99 ~3 deg) — yanlış alarm kaynağı olabilir
 % - Gecikme–FAR ödünleşimi; operasyonel çıkarımlar
-% - Sınırlılıklar: sentetik veri, model doğruluğu, gerçek veriyle akıl sağlığı (T56)
+% - Sınırlılıklar: sentetik veri, model doğruluğu, gerçek veriyle akıl sağlığı (T56); uçuş yazılımının alan/efemeris
+%   modeli gerçekle aynı (model hatası sıfır, iyimser — #56); silindirik gölge (yarı-gölge yok)
 
 \section{Conclusion}
 \label{sec:conclusion}
