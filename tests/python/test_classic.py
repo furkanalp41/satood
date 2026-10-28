@@ -22,6 +22,8 @@ from satood.models import (  # noqa: E402
     nominal_training_windows,
     window_features,
 )
+from satood.models.base import nominal_training_features  # noqa: E402
+from satood.models.classic import FEATURE_SD_FLOOR  # noqa: E402
 from satood.schema_gen import CHANNEL_INDEX, CHANNEL_NAMES  # noqa: E402
 
 L = 32
@@ -117,6 +119,29 @@ def test_fit_rejects_faulty_windows(root, norm, det):
         det.fit(WindowDataset(root, ["nom_0", "test_flt"], norm, L=L, stride=8))
 
 
+@pytest.mark.parametrize("det", [LimitCheck(), IsolationForestDetector(n_estimators=10), OneClassSVMDetector()])
+def test_fault_rows_between_window_ends_rejected(tmp_path, norm, det):
+    # stride 8'de bitişler 631, 639, …, 999, 1007: 1001–1003'teki arıza satırları hiçbir bitişe denk gelmez ama
+    # pencerelerin içine girer. Koşu düzeyindeki denetim bunu yakalamalı (bitiş etiketleri yakalamaz).
+    flt = {**BIG_BIAS, "t_onset": 1001.0, "t_end": 1004.0}
+    write_run(tmp_path, generate_run("sneaky", seed=30, duration_s=DURATION, fault=flt))
+    ds = WindowDataset(tmp_path, ["sneaky"], norm, L=L, stride=8)
+    assert not ds.labels().any()  # bitiş etiketleri temiz görünüyor
+    with pytest.raises(ValueError, match="arızalı"):
+        det.fit(ds)
+
+
+def test_batched_features_match_unbatched(train):
+    a = nominal_training_features(train, window_features, max_windows=60, seed=2, batch=7)
+    b = window_features(nominal_training_windows(train, max_windows=60, seed=2))
+    np.testing.assert_array_equal(a, b)
+
+
+def test_ocsvm_std_floor_for_constant_features(train):
+    svm = OneClassSVMDetector(max_train=200).fit(train)
+    assert svm.sd.min() >= FEATURE_SD_FLOOR
+
+
 def test_subsample_selects_before_copy_and_is_seeded(train):
     a = nominal_training_windows(train, max_windows=50, seed=3)
     b = nominal_training_windows(train, max_windows=50, seed=3)
@@ -157,7 +182,7 @@ def test_score_run_aligned_with_windows_and_batch_independent(train, test_ds):
     np.testing.assert_allclose(big["score"], small["score"])
     _, meta = test_ds.iter_run("test_flt")
     np.testing.assert_array_equal(big["t_end"], meta["t_end"])
-    assert big["t_end"].iloc[0] == 600.0 and (big["run_id"] == "test_flt").all()
+    assert big["t_end"].iloc[0] == 600.0 + L - 1 and (big["run_id"] == "test_flt").all()
     w = test_ds[len(test_ds) - 1]  # son pencere = test_flt'nin son penceresi
     assert det.score(w.x[None])[0] == pytest.approx(big["score"].iloc[-1])
 

@@ -12,8 +12,13 @@ class Detector:
     def score_run(self, ds, run_id, batch=4096) -> DataFrame # stride-1, parti parti → run_id, t_end, score, etiketler
 ```
 `score_run` çıktısı doğrudan T45 (eşik/kalıcılık) ve T46'ya (`RunEval`) girer; skor `t_end` anına aittir.
-`nominal_training_windows(train, max_windows, seed)`: etiketleri kopyasız denetler, alt örneği **önce** seçer, yalnız
-seçilenleri kopyalar (tam veri kümesinde bütün pencereler ~55 GB).
+`check_train_nominal(train)`: **koşu düzeyinde** denetim — eğitim koşularından birinde tek bir arıza satırı bile varsa
+hata. Pencere-bitiş etiketleri yetmez: stride 8'de iki bitiş arasına düşen arıza satırları pencerelerin içine girer.
+`nominal_training_windows(train, max_windows, seed)`: bu denetimi yapar, alt örneği **önce** seçer, yalnız seçilenleri
+kopyalar (tam veri kümesinde bütün pencereler ~55 GB). IF/OC-SVM `nominal_training_features(...)` ile öznitelikleri
+parti parti (4096 pencere) hesaplar; tepe bellek pencere yığını değil, yalnız öznitelik matrisi + tek parti.
+OC-SVM öznitelik std tabanı `FEATURE_SD_FLOOR = 1e-3` (normalize birim): eğitimde sabit bir bayrak (`fsw.mode`,
+`pl.state`) en ufak değişimde skoru tek başına tavana itmesin.
 
 ## Yöntemler
 

@@ -8,8 +8,12 @@ from __future__ import annotations
 import numpy as np
 
 from satood.data import WindowDataset
-from satood.models.base import Detector, nominal_training_windows
+from satood.models.base import Detector, check_train_nominal, nominal_training_features
 from satood.models.features import window_features
+
+# Eğitimde sabit kalan öznitelik (ör. fsw.mode, pl.state bayrakları) için std tabanı, normalize birimde: 1e-12 olsaydı
+# en ufak sayısal değişim on binlerce σ olur ve skoru tek başına tavana iterdi.
+FEATURE_SD_FLOOR = 1e-3
 
 
 class LimitCheck(Detector):
@@ -24,10 +28,7 @@ class LimitCheck(Detector):
         self.hi: np.ndarray | None = None
 
     def fit(self, train: WindowDataset) -> LimitCheck:
-        if len(train) == 0:
-            raise ValueError("eğitim kümesi boş")
-        if train.labels().any():
-            raise ValueError("denetimsiz dedektör arızalı pencereyle eğitilemez")
+        check_train_nominal(train)
         # Pencere son örnekleri = her koşunun ilk geçerli bitişten sonraki satırları (kopyasız, stride'dan bağımsız)
         rows = [run.x[run.first_end :] for run in train.runs]
         lo = np.min([r.min(axis=0) for r in rows if len(r)], axis=0).astype(np.float64)
@@ -57,7 +58,7 @@ class IsolationForestDetector(Detector):
         from sklearn.ensemble import IsolationForest
 
         # Her ağaç zaten max_samples (256) örnek çeker; havuzu max_train ile sınırlamak belleği korur, etkisi küçük.
-        feats = window_features(nominal_training_windows(train, self.max_train, self.seed))
+        feats = nominal_training_features(train, window_features, self.max_train, self.seed)
         self.model = IsolationForest(n_estimators=self.n_estimators, max_samples=min(self.max_samples, len(feats)),
                                      random_state=self.seed).fit(feats)
         return self
@@ -84,9 +85,9 @@ class OneClassSVMDetector(Detector):
     def fit(self, train: WindowDataset) -> OneClassSVMDetector:
         from sklearn.svm import OneClassSVM
 
-        feats = window_features(nominal_training_windows(train, self.max_train, self.seed)).astype(np.float64)
+        feats = nominal_training_features(train, window_features, self.max_train, self.seed).astype(np.float64)
         self.mu = feats.mean(axis=0)
-        self.sd = np.maximum(feats.std(axis=0), 1e-12)
+        self.sd = np.maximum(feats.std(axis=0), FEATURE_SD_FLOOR)
         self.n_train = len(feats)
         self.model = OneClassSVM(kernel="rbf", nu=self.nu, gamma=self.gamma).fit((feats - self.mu) / self.sd)
         return self
