@@ -40,7 +40,7 @@ Faz 0 — altyapı ve sözleşmeler. Yol haritası: [`docs/ROADMAP.md`](docs/ROA
 
 ## Hızlı başlangıç
 
-Yeni katılan: [`docs/ONBOARDING.md`](docs/ONBOARDING.md) — `uv sync && make claude`.
+Yeni katılan: [`docs/ONBOARDING.md`](docs/ONBOARDING.md) — `uv sync --extra classic && make claude`.
 
 ```bash
 make pull         # hazır Trick imajı (GHCR) — ya da: make image (kaynaktan, ~15-20 dk)

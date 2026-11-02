@@ -44,7 +44,7 @@ test-cpp:         ## C++ model testleri (host, Trick gerekmez)
 	ctest --test-dir build/cpp --output-on-failure
 
 test-py:          ## Python testleri
-	uv run pytest -q
+	uv run --extra classic pytest -q  # classic olmadan sklearn testleri sessizce atlanır
 
 lint:
 	uv run ruff check .
