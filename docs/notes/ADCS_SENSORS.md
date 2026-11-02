@@ -29,10 +29,16 @@ Kod: `sim/models/adcs/` (`AdcsSensors`) · Testler: `tests/cpp/test_adcs_sensors
 | Gyro ARW | 4,4×10⁻⁵ rad/√s (0,15°/√h) | MEMS IMU sınıfı tipik değer |
 | Gyro bias RW (K) | 3×10⁻⁷ rad/s/√s | 1 saatte ~1,8×10⁻⁵ rad/s (≈3,7°/h) bias kayması — MEMS bias kararsızlığı mertebesi |
 | Gyro başlangıç bias'ı σ_b0 | 1×10⁻⁴ rad/s | kalibrasyon sonrası artık |
-| Manyetometre gürültü / bias / hizasızlık / ölçek | 150 nT / 300 nT / 0,5° / %0,5 | CubeSat manyetometresi + montaj belirsizliği |
+| Manyetometre gürültü / bias / hizasızlık / ölçek | 150 nT / 50 nT / 0,1° / %0,1 | gürültü: CubeSat manyetometresi; bias/hizasızlık/ölçek: **yörüngede kalibrasyon sonrası artık** (devreye almada yönelimden bağımsız kalibrasyon, ör. TWOSTEP — Alonso & Shuster 2002; sayılar tasarım seçimi) |
 | Güneş sensörü | σ = 3×10⁻³ (bileşen başına, ≈0,24° açısal) | kaba/ince güneş sensörü kümesi arası |
 | Takometre / akım | 0,5 rad/s / 3 mA | teker sürücüsü telemetrisi |
 
+> **Manyetometre sabit hataları (2026-11 değişikliği):** ilk sürüm kalibre edilmemiş değerleri (300 nT / 0,5° /
+> %0,5) kullanıyordu. Bunlar her tohumda yeniden çekildiği için güneşte gerçek yönelim hatası tohuma göre
+> 0,5–4,6° arasında değişiyordu (20 tohum: medyan 1,8°) ve FSW testleri yalnız varsayılan tohumda geçiyordu
+> (macOS'ta libm farkı başka bir gerçekleşme üretince ortaya çıktı). Görevdeki bir uydu devreye almada manyetometreyi
+> kalibre eder; artık değerlerle medyan 0,41°, en kötü 0,99° (ADCS_FSW.md "Tohum duyarlılığı").
+>
 > Değerler sınıf tipiklerine dayanır; veri kümesi üretiminden (T30) önce bir IMU/manyetometre datasheet'iyle
 > karşılaştırılıp kaynak eklenecek.
 

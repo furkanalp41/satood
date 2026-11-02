@@ -124,7 +124,9 @@ satellite telemetry, anomaly detection, fault injection, out-of-distribution gen
 % - Hangi aileler denetimli yöntemler için en zor ve neden (bağlaşım imzası)?
 % - Kapalı çevrim adım sensör arızasını GEÇİCİ imzaya dönüştürür: 8 sigma gyro bias -> yönelim/teker/güç geçişi,
 %   kestirici bias'ı 1-2 dk'da öğrenir (T14, docs/notes/ADCS_FSW.md). Tespit gecikmesi ve aile zorluğu için sonuç (#56)
-% - Nominal değişkenlik: att_err güneş-B geometrisiyle değişir (p99 ~3 deg) — yanlış alarm kaynağı olabilir
+% - Nominal değişkenlik: att_err güneş-B geometrisiyle ve koşunun manyetometre kalibrasyon artığıyla (tohum) değişir
+%   (güneşte p99 ~0.6 deg; kalibre edilmemiş manyetometreyle ~3 deg, koşular arası 0.5-4.6 deg) — yanlış alarm kaynağı;
+%   arıza imzası aynı tohumlu arızasız koşuya göre ölçülmeli (T14 tohum duyarlılığı)
 % - Gecikme–FAR ödünleşimi; operasyonel çıkarımlar
 % - Sınırlılıklar: sentetik veri, model doğruluğu, gerçek veriyle akıl sağlığı (T56); uçuş yazılımının alan/efemeris
 %   modeli gerçekle aynı (model hatası sıfır, iyimser — #56); silindirik gölge (yarı-gölge yok)

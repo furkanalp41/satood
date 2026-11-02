@@ -14,7 +14,7 @@ using satood::Vec3;
 AdcsSensors::AdcsSensors()
     // MEMS-class values; rationale and the link to channels.yaml sigma_ref in docs/notes/ADCS_SENSORS.md.
     : seed(1), gyro_arw(4.4e-5), gyro_rrw(3.0e-7), gyro_bias0_sigma(1.0e-4), mag_noise(1.5e-7),
-      mag_bias_sigma(3.0e-7), mag_misalign_sigma(0.5 * 3.14159265358979323846 / 180.0), mag_scale_sigma(5e-3),
+      mag_bias_sigma(5.0e-8), mag_misalign_sigma(0.1 * 3.14159265358979323846 / 180.0), mag_scale_sigma(1e-3),
       sun_noise(3.0e-3), rw_speed_noise(0.5), rw_current_noise(3.0e-3), gyro_bias{0, 0, 0}, mag_bias{0, 0, 0},
       mag_matrix{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {}
 
