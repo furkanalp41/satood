@@ -32,13 +32,13 @@ channels:
   - {name: adcs.mtq_z_cmd,    unit: A*m2,   kind: cmd,    range: [-0.2, 0.2],     sigma_ref: 0.0,    desc: "Manyetorkör dipol komutu Z"}
   - {name: adcs.att_err,      unit: rad,    kind: state,  range: [0.0, 3.1416],     sigma_ref: 0.0,    desc: "Kestirilen yönelim hatası (FSW)"}
   # ---------------- EPS ----------------
-  - {name: eps.sa_px_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli +X akımı"}
-  - {name: eps.sa_py_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli +Y akımı"}
-  - {name: eps.sa_my_current, unit: A,      kind: sensor, range: [0.0, 0.9],      sigma_ref: 5.0e-3, desc: "Güneş paneli -Y akımı"}
-  - {name: eps.sa_dep_current, unit: A,     kind: sensor, range: [0.0, 1.8],      sigma_ref: 8.0e-3, desc: "Açılır panel dizisi (+Z, 2 panel tek dizi) akımı"}
+  - {name: eps.sa_px_current, unit: A,      kind: sensor, range: [0.0, 3.0],      sigma_ref: 5.0e-3, desc: "Güneş paneli +X akımı"}
+  - {name: eps.sa_py_current, unit: A,      kind: sensor, range: [0.0, 1.5],      sigma_ref: 5.0e-3, desc: "Güneş paneli +Y akımı"}
+  - {name: eps.sa_my_current, unit: A,      kind: sensor, range: [0.0, 1.5],      sigma_ref: 5.0e-3, desc: "Güneş paneli -Y akımı"}
+  - {name: eps.sa_dep_current, unit: A,     kind: sensor, range: [0.0, 2.2],      sigma_ref: 8.0e-3, desc: "Açılır panel dizisi (+Z, 2 panel tek dizi) akımı"}
   - {name: eps.bus_voltage,   unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Ana bus gerilimi"}
   - {name: eps.batt_voltage,  unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Batarya terminal gerilimi"}
-  - {name: eps.batt_current,  unit: A,      kind: sensor, range: [-2.0, 2.0],     sigma_ref: 1.0e-2, desc: "Batarya akımı (+ şarj)"}
+  - {name: eps.batt_current,  unit: A,      kind: sensor, range: [-2.0, 2.6],     sigma_ref: 1.0e-2, desc: "Batarya akımı (+ şarj)"}
   - {name: eps.batt_soc_est,  unit: "1",    kind: state,  range: [0.3, 1.0],      sigma_ref: 2.0e-3, desc: "SoC tahmini (coulomb sayacı)"}
   - {name: eps.load_current,  unit: A,      kind: sensor, range: [0.2, 2.0],      sigma_ref: 8.0e-3, desc: "Toplam yük akımı"}
   - {name: eps.obc_current,   unit: A,      kind: sensor, range: [0.05, 0.2],     sigma_ref: 2.0e-3, desc: "OBC akımı"}
