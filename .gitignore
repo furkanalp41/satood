@@ -24,7 +24,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 # data / results (büyük; Zenodo'ya gider)
-data/
+/data/
 results/
 *.parquet
 # notebooks checkpoints
