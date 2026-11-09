@@ -209,7 +209,9 @@ Hızlar: ADCS dinamiği/sensör/FSW **10 Hz**, yörünge/EPS/ısıl/faydalı yü
 #### EPS (`eps/`)
 - **Panel gücü:** `P_i = η(T_i) · A_i · S · max(0, n̂_i·ŝ) · (1 − d_i) · (1 − ecl)`,
   `η(T) = η₀ [1 + β_T (T − 28 °C)]`, `d_i` = degradasyon (arıza kancası). Panel sıcaklığı ısıl modelden;
-  açılır panel dizisinin ayrı düğümü yoktur, v1'de +Z yüz düğümünün sıcaklığı kullanılır (ısıl yalıtım ihmal).
+  açılır panel dizisinin ayrı düğümü yoktur, v1'de η(T) için +Z yüz düğümünün sıcaklığı kullanılır. Dizi ısıl olarak
+  yalıtılmış kabul edilir: ne soğurduğu güneş +Z'ye eklenir ne de çekilen gücü +Z'den düşülür
+  ([INTERFACES §4.3](INTERFACES.md), [THERMAL_MODEL](notes/THERMAL_MODEL.md) §2).
 - **Batarya:** Li-ion eşdeğer devre: OCV(SoC) eğrisi + R_int(T) + tek RC çifti; kapasite fade ve
   direnç artışı arıza kancası. SoC gerçek değer ve **coulomb sayacı tahmini** (telemetri) ayrı.
 - **Bus:** doğrudan enerji transferi + MPPT verimi; `P_net = η_mppt ΣP_i − ΣP_load`.

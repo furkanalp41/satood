@@ -54,9 +54,9 @@ channels:
   - {name: th.t_pz,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "+Z yüz sıcaklığı"}
   - {name: th.t_mz,           unit: degC,   kind: sensor, range: [-40, 80],       sigma_ref: 0.2,    desc: "-Z yüz sıcaklığı"}
   - {name: th.t_batt,         unit: degC,   kind: sensor, range: [0, 40],         sigma_ref: 0.1,    desc: "Batarya sıcaklığı"}
-  - {name: th.t_obc,          unit: degC,   kind: sensor, range: [0, 50],         sigma_ref: 0.1,    desc: "OBC sıcaklığı"}
+  - {name: th.t_obc,          unit: degC,   kind: sensor, range: [-10, 50],      sigma_ref: 0.1,    desc: "OBC sıcaklığı"}
   - {name: th.t_payload,      unit: degC,   kind: sensor, range: [-10, 45],       sigma_ref: 0.1,    desc: "Faydalı yük gövde sıcaklığı"}
-  - {name: th.t_rw,           unit: degC,   kind: sensor, range: [0, 50],         sigma_ref: 0.1,    desc: "RW grubu sıcaklığı"}
+  - {name: th.t_rw,           unit: degC,   kind: sensor, range: [-10, 50],      sigma_ref: 0.1,    desc: "RW grubu sıcaklığı"}
   - {name: th.heater_on,      unit: "1",    kind: flag,   range: [0, 1],          sigma_ref: 0.0,    desc: "Batarya ısıtıcısı durumu"}
   # ---------------- Faydalı yük ----------------
   - {name: pl.state,          unit: "1",    kind: flag,   range: [0, 2],          sigma_ref: 0.0,    desc: "0=kapalı 1=bekleme 2=görüntüleme"}

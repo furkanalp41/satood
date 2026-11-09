@@ -16,6 +16,7 @@ LIBRARY DEPENDENCIES: ()
 ##include "adcs/include/AdcsSensors.hh"
 ##include "adcs/include/AdcsFsw.hh"
 ##include "eps/include/Eps.hh"
+##include "thermal/include/Thermal.hh"
 ##include "payload/include/Payload.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
