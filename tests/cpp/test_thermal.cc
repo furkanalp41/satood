@@ -286,18 +286,22 @@ TEST(Thermal, CoatingHookNeutralByDefaultAndWarmsFace) {
 }
 
 TEST(Thermal, TwoOrbitNominalProfileStaysInChannelRanges) {
-    // channels.yaml th.* ranges (degC): faces [-40, 80], battery [0, 40], OBC [0, 50], payload [-10, 45],
-    // RW [0, 50]. Beta 0 and 30 deg (E5 training range); one orbit of warm-up from 20 degC first.
-    const double lo[TH_NODE_COUNT] = {-40, -40, -40, -40, -40, -40, 0, 0, -10, 0};
+    // channels.yaml th.* ranges (degC): faces [-40, 80], battery [0, 40], OBC [-10, 50], payload [-10, 45],
+    // RW [-10, 50]. Measured over two orbits in the periodic steady state: 20 orbits of warm-up from 20 degC
+    // (the slowest internal nodes take ~15 orbits; 20 and 30 orbits give the same extremes to 0.1 K).
+    // Beta 0-30 deg is the E5 training range; 70 deg (no eclipse) is the warm operational shift.
+    constexpr int kWarmupOrbits = 20;
+    constexpr double kMargin = 2.0;  // K inside the range, so sigma = 0.1 K sensor noise never leaves it
+    const double lo[TH_NODE_COUNT] = {-40, -40, -40, -40, -40, -40, 0, -10, -10, -10};
     const double hi[TH_NODE_COUNT] = {80, 80, 80, 80, 80, 80, 40, 50, 45, 50};
-    for (double beta_deg : {0.0, 17.4, 30.0}) {
+    for (double beta_deg : {0.0, 17.4, 30.0, 70.0}) {
         Rig rig;
         rig.nominal_heat();
         int heater_steps = 0, steps = 0, heater_offs = 0, prev = 0;
-        for (int k = 1; k <= static_cast<int>(5 * kOrbitPeriod); ++k) {
+        for (int k = 1; k <= static_cast<int>((kWarmupOrbits + 2) * kOrbitPeriod); ++k) {
             rig.orbit_geometry(k, beta_deg * satood::kPi / 180.0);
             rig.step();
-            if (k < 3 * kOrbitPeriod) {  // settle, then check two orbits
+            if (k < kWarmupOrbits * kOrbitPeriod) {  // reach the periodic steady state, then check two orbits
                 prev = rig.th.heater_on;
                 continue;
             }
@@ -307,9 +311,13 @@ TEST(Thermal, TwoOrbitNominalProfileStaysInChannelRanges) {
             prev = rig.th.heater_on;
             for (int i = 0; i < TH_NODE_COUNT; ++i) {
                 const double c = rig.th.temp[i] - 273.15;
-                ASSERT_GE(c, lo[i]) << "beta " << beta_deg << " node " << i << " t " << k;
-                ASSERT_LE(c, hi[i]) << "beta " << beta_deg << " node " << i << " t " << k;
+                ASSERT_GE(c, lo[i] + kMargin) << "beta " << beta_deg << " node " << i << " t " << k;
+                ASSERT_LE(c, hi[i] - kMargin) << "beta " << beta_deg << " node " << i << " t " << k;
             }
+        }
+        if (beta_deg > 60.0) {
+            EXPECT_EQ(heater_steps, 0);  // no eclipse: the body stays warm, the heater never runs
+            continue;
         }
         EXPECT_GT(heater_steps, 0) << beta_deg;  // cold-biased design: the heater does work ...
         EXPECT_LT(heater_steps, 0.9 * steps) << beta_deg;  // ... but is not saturated

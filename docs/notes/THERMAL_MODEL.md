@@ -171,7 +171,8 @@ güneşi gövdede yalnız 0,0226 m²'lik +Z görür; dört uzun yüz kenardan ba
      hücre yok). Ortalama doğrudan güneş 6,1 → 16,8 W (β = 0).
   2. **−X VDA bant (0,12 / 0,04):** hücresiz en büyük yüz (0,0827 m²); güneş yöneliminde yörünge normalinin tersine
      bakar, hiç güneş görmez, yalnız ışınımla ısı kaybeder. Düşük ε bu kaybı keser.
-  3. **Isıtıcı 2,5 → 3,0 W:** batarya en soğuk β'da da kapanma eşiğine ulaşsın ve görev oranı ~%50'de kalsın.
+  3. **Isıtıcı 2,5 → 3,0 W:** batarya en soğuk β'da da kapanma eşiğine ulaşsın ve görev oranı doymasın
+     (periyodik dengede %58–66).
   −Z'yi kromik eloksal bıraktım (faydalı yük açıklığı, nadir yöneliminde Dünya'ya bakar). İç ışınım alanlarını kutu
   boyutlarından yeniden tahmin ettim (§3 tablosu); iletkenlikler değişmedi.
 
@@ -194,7 +195,7 @@ Kaynak bağlantıları: [HOKUSHIN-1 3U açılır panel analizi](https://arxiv.or
 | Termostat | 5–10 °C arasında ≥ 2 açma/kapama; geçişler yalnız eşik ötesinde; uç değerler eşiklerde (0,2 K) |
 | C4 `heater_stuck_on` | ısıtıcı hep açık, talep sabit 3,0 W, batarya kapanma eşiğinin > 10 K üstüne çıkıyor |
 | FI-07 + C6 | bozulup `reset()` edilen kanca 6000 adım bit-aynı (sıcaklıklar + kanallar); k_α = 1,3 → q_solar tam ×1,3, yüz > 5 K sıcak |
-| 2 yörünge nominal profil | β = 0, 17,4, 30°: bütün düğümler `channels.yaml` aralıklarında; ısıtıcı görev oranı 0 < d < 0,9; termostat ≥ 2 kez kapanıyor (batarya 10 °C'ye ulaşıyor) |
+| 2 yörünge nominal profil (periyodik denge) | 20 yörünge ısınmadan sonra; β = 0, 17,4, 30, 70°: bütün düğümler `channels.yaml` aralıklarının **≥ 2 K içinde**; β ≤ 30°'de ısıtıcı görev oranı 0 < d < 0,9 ve termostat ≥ 2 kez kapanıyor (batarya 10 °C'ye ulaşıyor); β = 70°'de ısıtıcı hiç çalışmıyor. Eski 0 °C OBC/RW alt sınırıyla bu test kırılıyor (RW β = 0'da 0,2 °C) |
 | Kararlılık | min C/ΣG = 83 s |
 | Sensörler | aynı tohum → bit-aynı; yalnız `th.*` kanalları; her çağrıda 10 düğümün hepsi için gürültü (referans akışla 1e-9) |
 
@@ -202,21 +203,31 @@ Mutasyon kontrolü (incelemede kaçanlar): doğrudan güneşten `(1 − eclipse)
 ve nominal profil, albedo işareti ters çevrilince iki albedo testi, gürültü yalnız 0. düğüme çekilince
 `SensorNoiseDrawnForEveryNodeOnEverySample` kırılıyor.
 
-**Bir yörünge sıcaklıkları** (güneşe yönelim, nominal ısı: OBC 2 W, RW 1,07 W, faydalı yük 0,5 W, batarya 0,1 W
-+ ısıtıcı; 3 yörünge ısınmadan sonra 2 yörünge; °C):
+**Periyodik denge sıcaklıkları** (güneşe yönelim, nominal ısı: OBC 2 W, RW 1,07 W, faydalı yük 0,5 W, batarya 0,1 W
++ ısıtıcı; 20 °C başlangıçtan 20 yörünge ısınmadan sonra 2 yörünge; °C). En yavaş iç düğümler dengeye ~15 yörüngede
+geliyor; 20 ve 30 yörünge ısınma aynı uç değerleri veriyor (0,1 K içinde). İlk sürümdeki tablo 3. yörüngeden ölçülmüştü,
+ağ o noktada hâlâ soğuyordu ve OBC/RW'yi ~2 K sıcak gösteriyordu (#61 incelemesi).
 
 | β | +X | −X | ±Y | +Z | −Z | batarya | OBC | faydalı yük | RW | ısıtıcı görev oranı |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0° (tutulma %38) | −10,5 … 2,9 | −6,0 … 6,9 | −9,7 … 7,2 | −9,6 … 17,0 | −6,8 … 4,4 | 5,0 … 10,0 | 1,8 … 7,8 | −2,0 … 3,6 | 2,1 … 7,4 | %53 |
-| 17,4° (nominal) | −10,7 … 5,1 | −5,7 … 7,8 | −9,5 … 8,2 | −9,5 … 18,0 | −6,5 … 5,3 | 5,0 … 10,0 | 2,1 … 8,6 | −1,6 … 4,2 | 2,6 … 8,1 | %47 |
-| 30° | −10,8 … 6,4 | −5,5 … 8,1 | −9,4 … 8,5 | −9,4 … 18,5 | −6,4 … 5,7 | 5,0 … 10,0 | 2,4 … 9,0 | −1,3 … 4,6 | 2,9 … 8,5 | %44 |
-| 70° (tutulmasız, E5 testi) | 3,1 … 11,6 | 10,0 … 13,3 | 6,0 … 12,5 | 19,2 … 23,4 | 7,2 … 11,1 | 9,8 … 12,4 | 13,0 … 15,5 | 9,1 … 11,4 | 13,1 … 15,5 | %0 |
+| 0° (tutulma %38) | −12,0 … 0,9 | −7,6 … 4,8 | −11,2 … 5,2 | −11,1 … 15,1 | −8,4 … 2,1 | 5,0 … 10,0 | 0,1 … 5,6 | −4,0 … 0,2 | 0,2 … 3,9 | %66 |
+| 17,4° (nominal) | −12,2 … 3,1 | −7,4 … 5,7 | −11,1 … 6,2 | −11,0 … 16,1 | −8,2 … 3,1 | 5,0 … 10,0 | 0,4 … 6,4 | −3,6 … 0,9 | 0,6 … 4,7 | %61 |
+| 30° | −12,2 … 4,3 | −7,1 … 6,0 | −10,9 … 6,5 | −10,9 … 16,6 | −8,0 … 3,5 | 5,0 … 10,0 | 0,7 … 6,9 | −3,2 … 1,3 | 1,0 … 5,1 | %58 |
+| 70° (tutulmasız, E5 testi) | 1,8 … 9,9 | 8,6 … 11,5 | 4,7 … 10,8 | 18,0 … 21,7 | 5,7 … 9,2 | 8,3 … 10,4 | 11,5 … 13,4 | 7,5 … 8,9 | 11,5 … 12,8 | %0 |
 
 Okuma: güneşe yönelimde gövde **soğuk taraflı**, batarya ısıtıcıyla 5–10 °C arasında tutuluyor; ortalama ısıtıcı
-gücü ~1,3–1,6 W, EPS bütçesinde görünür bir yük, bu yüzden C4 (`heater_stuck_on`) SoC'de iz bırakır. OBC/RW alt
-sınıra (0 °C) ~2 K yakın: aralık testi bu payla geçiyor, gerçek EPS ısısıyla (T19) yeniden bakılmalı. β = 70°'de
+gücü ~1,7–2,0 W, EPS bütçesinde görünür bir yük, bu yüzden C4 (`heater_stuck_on`) SoC'de iz bırakır. β = 70°'de
 tutulma yok, gövde ~10 K ısınıyor ve ısıtıcı hiç çalışmıyor. Bu, **arıza olmayan bir operasyonel kaymadır** (E5'te
 OOD modellerin yanlış alarm vermemesi gereken türden). Grafik betiği: yerel defter (PNG commit edilmez).
+
+**OBC/RW kanal alt sınırı 0 → −10 °C (2026-11, #61 incelemesi).** Dengede OBC ve RW en soğuk β'da 0,1–0,2 °C'ye
+iniyor; 0 °C alt sınırla σ = 0,1 K sensör gürültüsü uzun koşularda `th.t_obc`/`th.t_rw`'yi düzenli olarak aralık dışına
+iterdi. 0 °C bu bileşenler için fiziksel bir sınır değil: CubeSat OBC ve tepki tekeri elektroniğinin tipik çalışma
+aralığı −20…+60 °C (bileşen veri sayfaları, T19'da somut kaynak eklenecek), Li-ion batarya ise şarj için 0 °C'nin
+altına inmemeli (o yüzden `th.t_batt` alt sınırı 0 °C kaldı ve ısıtıcı onu 5 °C'de tutuyor). −10 °C, tipik alt sınıra
+10 K pay bırakan ihtiyatlı bir seçim ve dengede ~10 K pay veriyor. Yeniden ayar (iç düğümleri +Z'ye daha güçlü bağlamak)
+yerine bu yol seçildi: model değişmiyor, yalnız kanal aralığının fiziksel anlamı düzeltiliyor. Aralıklar
+`channels.lock`'ta değil (sıra değişmedi), `make codegen` çalıştırıldı. Gerçek EPS ısısıyla (T19) yeniden bakılacak.
 
 ## 5. Varsayımlar ve sınırlamalar (bildiride belirtilecek)
 - Toplanmış kapasite: yüz içi sıcaklık gradyanı yok. İç ışınım doğrusallaştırılmış (T_ref = 293 K).
@@ -226,7 +237,7 @@ OOD modellerin yanlış alarm vermemesi gereken türden). Grafik betiği: yerel 
 - Yüzler arası güneş gölgelemesi ve açılır panellerin gövdeye gölgesi yok. Açılır dizi ısıl ağın dışında.
 - Optik özellikler ölçülmüş değil; hücre, VDA ve siyah eloksal değerleri tipik el kitabı değeri, kromik eloksal
   değerinin kaynağı (Golden 1993) tablo/sayfa düzeyinde teyit edilecek. İletkenlikler ve kütle dağılımı tasarım
-  tahmini. T1A'da duyarlılık analizi önerilir (özellikle OBC/RW'nin 0 °C alt sınırına ~2 K payı).
+  tahmini. T1A'da duyarlılık analizi önerilir (özellikle dengede ~0 °C'ye inen OBC/RW sıcaklıkları; kanal alt sınırı −10 °C).
 - Termostat gerçek batarya sıcaklığını okur (§2): `th.t_batt` sensör arızası ısıtıcıyı etkilemez; yük atmada
   `th.heater_on` 1 kalır.
 - Isıtıcı yalnız bataryada. Faydalı yük dedektör sıcaklığı T17'de bu modelin faydalı yük düğümünden türetilecek.
