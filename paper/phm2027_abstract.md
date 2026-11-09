@@ -78,7 +78,7 @@ benchmark; spacecraft simulation
 | Generalization gap separating difficulty from not-seen | FAULT_MODEL §3 (Gap, RelRob) |
 | No results claimed | "We will quantify" only (T64 rule) |
 | "Has been reported" (not "is established") for supervised > unsupervised | #48 review suggestion 1 |
-| "Remains, to our knowledge, an open question" (not "remains open") | #63 review: the targeted literature search (RELATED_WORK.md) is not done yet |
+| "Remains, to our knowledge, an open question" (not "remains open") | #63 review; targeted literature search done 2026-11-10 (RELATED_WORK.md §(iii)): closest precedent Neupane et al. 2024 (vibration, supervised classifier degrades on unseen fault types) does not use spacecraft telemetry or control fault difficulty, so the qualified claim stands |
 
 No citations in the abstract. The #48 correction for Garg (metrics fail to penalize trivial detectors, not
 "threshold choices inflate scores") applies to the paper's gap paragraph (T61); the abstract does not repeat
