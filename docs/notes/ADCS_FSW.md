@@ -38,12 +38,12 @@ gibi görünür. İntegre edilseydi: tutulma başına **15–48°** ıraksama (3
 | Detumble eşiği | 0,1 / 0,02 rad/s | kontrollü dönüşün tepe hızının üstünde (yanlış tetikleme yok — testli) |
 | K_p (kestirim) | 0,05 rad/s | ~20 s bant: güneş sensörü gürültüsünü (0,24°) bastırır |
 | K_i | 6×10⁻⁴ | ≈ (K_p/2)²; bias ~1 dk'da yakalanır (adım bias arızası testi) |
-| w_s, w_m | 1,0, 0,3 | güneş sensörü manyetometreden daha doğru (hizasızlık 0,5°) |
+| w_s, w_m | 1,0, 0,3 | güneş sensörü (0,24°) manyetometreden daha doğru (gürültü ~0,3°/örnek + kalibrasyon artığı) |
 | Boşaltma k | 5×10⁻³ 1/s | ~200 s zaman sabiti; m ≤ 0,2 A·m² |
 | B-dot k_b | 1×10⁵ A·m²·s/T | 0,1 rad/s'de dipol doygunlukta |
 | Gözlemlenebilirlik açısı | 25° | güneş–B açısı bunun altındayken bias öğrenilmez |
 
-Kazanç taraması (3 tohum × 2 yörünge): K_i 1×10⁻⁴–6×10⁻⁴, w_m 0,3–1,0, K_p 0,02–0,05 arasında güneşte p99 2,6–3,4°;
+Kazanç taraması (3 tohum × 2 yörünge, **kalibre edilmemiş** manyetometreyle — 0,5° / 300 nT): K_i 1×10⁻⁴–6×10⁻⁴, w_m 0,3–1,0, K_p 0,02–0,05 arasında güneşte p99 2,6–3,4°;
 kazançla anlamlı iyileşme yok → sınır geometrik (aşağıda). En basit ayar seçildi.
 
 ## Başarım ve sınırı
@@ -51,20 +51,41 @@ kazançla anlamlı iyileşme yok → sınır geometrik (aşağıda). En basit ay
 | Durum (Trick, RUN_nominal, 500 km SSO, LTAN 10:30) | Gerçek yönelim hatası |
 |---|---|
 | **SIM-04** yakınsama (başlangıç hatası 165°) | 52 s'de < 1° |
-| Güneşte sürekli rejim | medyan **0,56°**, p99 **3,0°** |
-| Tutulmada (yalnız manyetometre) | en fazla **3,3°** |
+| Güneşte sürekli rejim | medyan **0,28°**, p99 **0,61°** |
+| Tutulmada (yalnız manyetometre) | en fazla **0,78°** |
+
+(Kalibre edilmemiş manyetometreyle, ilk sürüm: medyan 0,56°, p99 3,0°, tutulmada 3,3°.)
 
 **Güneş doğrultusu etrafındaki gözlemlenebilirlik sınırı:** güneş yöneliminde +Z güneşe bakar; bu eksen etrafındaki
-dönüş yalnız B'nin güneşe dik bileşeninden kestirilir. Manyetometre hizasızlığı δ ≈ 0,5° ise yönelim hatası
-≈ **δ / sin θ** (θ = güneş–B açısı). θ = 10° → ≈ 2,9° — ölçülen p99 ile örtüşür; güneşte zamanın ~%10'unda
-θ < 20°. Kazançla değil sensör setiyle (ör. yıldız izleyici) iyileşir. **Veri kümesi açısından:** `adcs.att_err`
+dönüş yalnız B'nin güneşe dik bileşeninden kestirilir. Manyetometrenin sabit açısal hatası δ ise (hizasızlık +
+bias/|B| + ölçek) yönelim hatası ≈ **δ / sin θ** (θ = güneş–B açısı). Kalibre edilmemiş δ ≈ 0,5–1° ile θ = 10°
+→ ≈ 3–6° (ilk sürümün p99'u); kalibrasyon artığı δ ≈ 0,1–0,2° ile ≈ 0,6–1°. Güneşte zamanın ~%10'unda θ < 20°. Kazançla değil sensör setiyle (ör. yıldız izleyici) iyileşir. **Veri kümesi açısından:** `adcs.att_err`
 kanalında geometriye bağlı gerçekçi bir nominal değişkenlik vardır; anomali modelleri bunu arızadan ayırmalıdır.
+
+## Tohum duyarlılığı (2026-11)
+
+Her koşunun tohumu manyetometrenin sabit hatalarını da çeker; bu yüzden **koşudan koşuya farklı bir nominal
+kestirim hatası** vardır. İlk sürümde testler tek tohumla (1) yazılmıştı ve yalnız o tohumda geçiyordu (12 tohumda
+nadir SIM-04 gerçek hatası 0,5–4,6°). Düzeltme:
+
+- SIM-04 artık gereksinimin söylediğini ölçer: **kontrol hatası** (kestirim ↔ hedef) 5 tohumda < 1° ve ideal
+  kalibre manyetometreyle **gerçek hata** 5 tohumda < 1°.
+- Kalibrasyon artığıyla gerçek hata ayrı bir karakterizasyon testinde: 20 tohum, güneşte 600–1200 s, en kötü
+  hatanın dağılımı **medyan 0,41°, p90 0,66°, en kötü 0,99°** (ölçütler 0,7° / 1,5°).
+- Arıza yayılımı aynı tohumlu arızasız koşuya göre ölçülür (aşağıda), böylece tohuma bağlı temel hata imzayı
+  maskelemez.
+- Doğrulama: FSW testlerinin tamamı varsayılan tohum 1–8 ile geçer; iki mutasyon (ω_n = 0,01, w_m = 0) SIM-04
+  testlerini kırar.
+
+**Veri kümesi için:** kalibrasyon artığı koşular arasında küçük ama gerçek bir nominal değişkenliktir (alan kayması
+değil, aynı dağılımın parçası). Kalibre edilmemiş/bozulmuş manyetometre ileride bir operasyonel kayma ya da arıza
+senaryosu olabilir (not; kapsam dışı).
 
 ## Arıza yayılımı (araştırma için önemli)
 
 `GyroBiasFaultPropagatesThenIsAbsorbed` testi: güneş yöneliminde t = 300 s'de gyro x'e **8σ_ref** adım bias (S1,
-P50'deki gibi) eklenince gerçek yönelim hatası temel çizginin > 3 katına çıkar; kestirici bias'ı ~1–2 dk'da öğrenir,
-hata < 1°'ye döner ve `bias_est` arızayı tam içerir. **Sonuç:** kapalı çevrim, adım şeklindeki sensör arızasının
+P50'deki gibi) eklenince arızalı koşunun gerçek yönelimi aynı tohumlu arızasız koşudan **2,3°** sapar (3 tohumda
+±0,003°); kestirici bias'ı ~1–2 dk'da öğrenir, sapma 0,07°'ye iner ve `bias_est` arızayı tam içerir. **Sonuç:** kapalı çevrim, adım şeklindeki sensör arızasının
 etkisini **geçici** hâle getirir — telemetride bias'ın kendisi değil, kısa bir yönelim/teker/güç geçişi görünür.
 Bu, arıza ailelerinin zorluğunu ve tespit gecikmesini doğrudan etkiler (FAULT_MODEL, EVALUATION_PROTOCOL);
 bildiride tartışılmalı.
@@ -74,9 +95,10 @@ bildiride tartışılmalı.
 | Test | Sonuç |
 |---|---|
 | TRIAD (kusursuz sensör) | kestirim hatası < 1e-9 |
-| SIM-04 güneş / nadir (60° başlangıç, 600 s) | son 60 s'de < 1° |
+| SIM-04 güneş / nadir (60° başlangıç, 600 s, 5 tohum) | son 60 s'de kontrol hatası < 1°; ideal manyetometreyle gerçek hata < 1° |
+| Kalibrasyon artığıyla gerçek hata (20 tohum) | medyan 0,41°, en kötü 0,99° |
 | Nadir hedef hızı | her 10 Hz adımda n ±%5 (eskiden 0 / 10n) |
-| Bias kestirimi (600–1200 s ortalaması) | gerçek bias ±2,5e-5 rad/s; anlık gezinme < 8e-5 (güneş ekseni) |
+| Bias kestirimi (600–1200 s ortalaması, 3 tohum, ideal manyetometre) | gerçek bias ±2,5e-5 rad/s; anlık gezinme < 8e-5 (güneş ekseni) |
 | **Tutulmadan geçiş** (3 tohum, 1 yörünge) | gerçek ve kestirim hatası < 6° (eski: 15–48°) |
 | Momentum boşaltma (1 yörünge, güçlü artık dipol) | teker momentumu boşaltmasıza göre < ½, < 2e-3 N·m·s |
 | B-dot | 0,14 rad/s'den 3000 s'de < ½ |
