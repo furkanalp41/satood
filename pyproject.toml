@@ -14,7 +14,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ml = ["torch>=2.4", "scikit-learn>=1.5", "lightgbm>=4.5", "matplotlib>=3.9"]
+# classic: torch'suz hafif ML (T41 baz çizgileri, T44 GBDT); CI bunu kurar. ml: + torch, matplotlib
+classic = ["scikit-learn>=1.5", "lightgbm>=4.5"]
+ml = ["satood[classic]", "torch>=2.4", "matplotlib>=3.9"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]

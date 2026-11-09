@@ -15,7 +15,9 @@ LIBRARY DEPENDENCIES: ()
 ##include "adcs/include/AdcsDynamics.hh"
 ##include "adcs/include/AdcsSensors.hh"
 ##include "adcs/include/AdcsFsw.hh"
+##include "eps/include/Eps.hh"
 ##include "thermal/include/Thermal.hh"
+##include "payload/include/Payload.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
@@ -82,6 +84,8 @@ public:
 // this order so that P30 runs ADCS -> EPS -> thermal at the same t (INTERFACES 3).
 // TODO(T15):     EpsSimObject      P30 (1.0, 1.0) step: env, att, demand, thermal, faults -> power;
 //                                  P40 (1.0) EPS sensors -> meas
+//                                  P60 (1.0) count: coulomb counter integrates the P50 (post-fault)
+//                                  eps.batt_current -> power.soc_est (declare before FswSimObject)
 // TODO(T16):     ThermalSimObject  P30 (1.0, 1.0) step: env, att, power, faults, cmd -> thermal, demand[HEATER];
 //                                  P40 (1.0) sensors -> meas
 // TODO(T17):     PayloadSimObject  P70 (1.0) payload + comms: cmd, power, faults, thermal -> payload_req,

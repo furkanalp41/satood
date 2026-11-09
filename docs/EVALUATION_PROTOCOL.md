@@ -6,7 +6,8 @@ Uygulama: `python/satood/metrics/`. Her metrik için birim testi zorunludur (ell
 
 Pencereler **sonu-hizalıdır**: `t` anındaki skor yalnızca `[t − L + 1, t]` verisini kullanır.
 Merkez-hizalı pencere geleceği görür ve tespit gecikmesini yapay olarak küçültür — yasak.
-Isınma (`t < 600 s`) ve her koşunun ilk `L` saniyesi değerlendirme dışıdır.
+Isınma (`t < 600 s`) değerlendirme dışıdır ve pencereler ısınma örneği içermez: ilk bitiş = warmup + L − 1
+(L = 128 → `t_end` = 727 s). Normalizasyon istatistikleri de yalnız `t ≥ 600 s` satırlarından hesaplanır.
 
 ## 2. Alarm üretimi
 
@@ -21,7 +22,7 @@ Isınma (`t < 600 s`) ve her koşunun ilk `L` saniyesi değerlendirme dışıdı
 | Nokta P/R/F1 | saniye bazında `fault_active` ile | yalnız ek bilgi; drift/kalıcı arızalarda yanıltıcı |
 | **Olay recall** | olay aralığında ≥1 alarm saniyesi olan olay oranı | |
 | Olay precision | gerçek olayla kesişen alarm segmenti oranı | |
-| **Composite F1** | olay-recall × nokta-precision harmonik ortalaması (Garg vd., 2021) | **ana metrik** |
+| **Composite F1** | olay-recall × nokta-precision harmonik ortalaması (Garg vd., 2022 — `garg2022evaluation`) | **ana metrik** |
 | AUROC / AUPRC | saniye bazında, eşiksiz | AUPRC dengesizlikte esas |
 | **Tespit gecikmesi** | `t_ilk_alarm − t_onset` (yakalanan olaylarda); medyan + IQR + CDF | kaçırılanlar ayrıca sayılır |
 | FAR | nominal test koşularında alarm segmenti / saat | eşik doğrulaması |

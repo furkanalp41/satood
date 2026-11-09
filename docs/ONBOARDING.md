@@ -17,7 +17,7 @@ başlayacağı şekilde kuruludur.
 ```bash
 gh repo clone furkanalp41/satood
 cd satood
-uv sync
+uv sync --extra classic   # classic: scikit-learn (T41 baz çizgileri)
 gh auth refresh -h github.com -s read:packages   # hazır Trick imajını çekebilmek için (bir kerelik)
 ```
 

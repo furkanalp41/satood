@@ -24,7 +24,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 # data / results (büyük; Zenodo'ya gider)
-data/
+/data/
 results/
 *.parquet
 # notebooks checkpoints
@@ -36,3 +36,5 @@ results/
 sim/DP_Product/
 # Claude Code kişisel ayarları
 .claude/settings.local.json
+# Claude Code ajan çalışma kopyaları (isolation: worktree)
+.claude/worktrees/

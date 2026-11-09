@@ -139,13 +139,14 @@ Trick olmadan test edilmesini sağlar (bkz. DECISIONS ADR-001).
 
 ### 4.1 Referans uydu
 
-3U–6U sınıfı LEO yer gözlem uydusu (gerçek bir uyduya bağlı değil, parametreler `sim/models/*/params`
+6U sınıfı LEO yer gözlem uydusu (gerçek bir uyduya bağlı değil, parametreler `sim/models/*/params`
 içinde açıkça belgelenir):
 
 | Parametre | Değer (başlangıç) |
 |---|---|
 | Yörünge | 500 km dairesel, SSO (i ≈ 97.4°); RAAN yerel düğüm saatinden (LTAN, varsayılan 10:30) türetilir → β |
-| Kütle / atalet | 8 kg, J = diag(0.12, 0.13, 0.04) kg·m² |
+| Platform | **6U**: 0.1 × 0.226 × 0.366 m (x × y × z; z uzun eksen) — PR #61 incelemesinde sabitlendi |
+| Kütle / atalet | 8 kg, J = diag(0.12, 0.13, 0.04) kg·m² (6U kutu, düzgün kütle: 0.123 / 0.096 / 0.041) |
 | Güç | Gövde panelleri (+X, ±Y) + 2 açılır panel (+Z yüzü, **tek dizi**: tek akım sensörü `eps.sa_dep_current`), GaAs η≈0.29 |
 | Batarya | Li-ion 2S2P, 7.4 V nominal, 5.2 Ah |
 | ADCS | 3 tepki tekeri (RW), 3 manyetorkör (MTQ), 3-eksen gyro, magnetometre, güneş sensörü |
@@ -161,8 +162,8 @@ doğru ve **nedensel** olması için sıra sabittir:
 P10  env.update()            yörünge(RK4,J2) → güneş vektörü, tutulma, B alanı
 P20  faults.apply_component() bileşen arızaları → model parametreleri (ör. panel η çarpanı)
 P30  adcs.propagate()        rijit cisim + RW momentumu (RK4, 0.1 s)
-P30  thermal.propagate()     düğüm sıcaklıkları (1 s)
 P30  eps.propagate()         panel gücü, batarya SoC/gerilim, bus (1 s)
+P30  thermal.propagate()     düğüm sıcaklıkları (1 s) — sıra ADCS → EPS → ısıl (INTERFACES §3)
 P40  sensors.measure()       gerçek durum → gürültülü ölçüm (gyro, mag, güneş, RW tako, EPS/ısıl sensörler)
 P50  faults.apply_sensor()   ölçüm katmanı arızaları (bias, drift, stuck, noise, scale, intermittent)
 P60  fsw.step()              kestirim → mod yöneticisi → kontrol yasası → aktüatör komutları

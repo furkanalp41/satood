@@ -96,7 +96,7 @@ fazlarında). Sensör kanalları, sensörü taşıyan alt sistemindir; sensör o
 | `adcs.gyro_*`, `adcs.mag_*`, `adcs.sun_*`, `adcs.sun_valid`, `adcs.rw*_speed`, `adcs.rw*_current` | sensör / bayrak | ADCS sensörleri (T13) |
 | `adcs.mtq_*_cmd`, `adcs.att_err` | komut / durum | ADCS FSW: kestirim + kontrol (T14) |
 | `eps.*` (akımlar, gerilimler) | sensör | EPS (T15) |
-| `eps.batt_soc_est` | durum | EPS coulomb sayacı (T15) |
+| `eps.batt_soc_est` | durum | EPS coulomb sayacı (T15) — **P60**: ölçülen (P50 sonrası) akımı entegre eder |
 | `th.t_*` | sensör | Isıl (T16) |
 | `th.heater_on` | bayrak | Isıl termostatı (T16) |
 | `pl.state`, `pl.detector_temp`, `pl.buffer_fill` | bayrak / sensör / durum | Faydalı yük (T17) |
