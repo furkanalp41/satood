@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SatOOD Canlı Simülatör</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- body:start -->
+<div class="wrap">
+
+  <header class="top">
+    <div class="title">
+      <h1>SatOOD Canlı Simülatör</h1>
+      <p class="sub">6U yer gözlem uydusunun bağlaşık modeli tarayıcınızda çalışıyor: yörünge, yönelim kontrolü, güç, ısıl, faydalı yük ve uçuş yazılımı. Arıza enjekte edip alt sistemler arasında nasıl yayıldığını izleyin.</p>
+    </div>
+    <div class="controls" role="group" aria-label="Koşu denetimleri">
+      <button id="btn-run" class="primary" type="button">Duraklat</button>
+      <label class="field"><span>Hız</span>
+        <select id="sel-speed">
+          <option value="1">1× (gerçek zaman)</option>
+          <option value="10">10×</option>
+          <option value="60" selected>60× (1 dk/s)</option>
+          <option value="300">300× (5 dk/s)</option>
+          <option value="1200">1200× (20 dk/s)</option>
+        </select>
+      </label>
+      <label class="field"><span>Yerel düğüm saati</span>
+        <select id="sel-ltan">
+          <option value="12">12:00 (β ≈ 0°)</option>
+          <option value="10.5" selected>10:30 (nominal)</option>
+          <option value="9">09:00</option>
+          <option value="7.5">07:30</option>
+          <option value="6">06:00 (tutulmasız)</option>
+        </select>
+      </label>
+      <label class="field"><span>Tohum</span><input id="inp-seed" type="number" min="0" max="999999" step="1" value="1"></label>
+      <button id="btn-reset" type="button">Sıfırla</button>
+    </div>
+  </header>
+
+  <section class="status" aria-label="Uydu durumu">
+    <div class="tile"><span class="label">Görev zamanı</span><span class="value mono" id="st-time">T+00:00:00</span><span class="note" id="st-orbit">yörünge 1</span></div>
+    <div class="tile"><span class="label">Uçuş yazılımı modu</span><span class="value"><span class="pill" id="st-mode" data-state="nominal"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4.5"/></svg><span>Güneş yönelimi</span></span></span><span class="note" id="st-mode-note">NOMINAL_SUN</span></div>
+    <div class="tile"><span class="label">Işık</span><span class="value" id="st-light">Güneşte</span><span class="note" id="st-beta">β —</span></div>
+    <div class="tile"><span class="label">Batarya</span><span class="value mono" id="st-soc">—<small>%</small></span><div class="meter" id="st-soc-meter"><i></i></div><span class="note" id="st-soc-note">tahmin —</span></div>
+    <div class="tile"><span class="label">Bus</span><span class="value mono" id="st-bus">—<small>V</small></span><span class="note" id="st-current">batarya akımı —</span></div>
+    <div class="tile"><span class="label">Batarya sıcaklığı</span><span class="value mono" id="st-tbatt">—<small>°C</small></span><span class="note" id="st-heater">ısıtıcı kapalı</span></div>
+    <div class="tile"><span class="label">Yönelim hatası (gerçek)</span><span class="value mono" id="st-att">—<small>°</small></span><span class="note" id="st-att-note">hedef: güneş</span></div>
+    <div class="tile"><span class="label">Faydalı yük</span><span class="value" id="st-pl">Bekleme</span><span class="note" id="st-buffer">tampon —</span></div>
+  </section>
+
+  <div class="main">
+    <section class="panel view" aria-label="Uydu görünümü">
+      <div class="panel-head"><h2>Yönelim</h2><span class="hint">yörünge çerçevesi: Dünya aşağıda, hız sağa</span></div>
+      <div class="view-stage">
+        <canvas id="sat" role="img" aria-label="Uydunun yörünge çerçevesindeki yönelimi; güneş ve nadir yönleri"></canvas>
+        <canvas id="orbit" role="img" aria-label="Yörünge halkası: uydunun konumu ve tutulma yayı"></canvas>
+      </div>
+      <div class="keys">
+        <span><i style="background:var(--sat-cell)"></i>güneş hücreleri</span>
+        <span><i class="line" style="background:var(--sun)"></i>güneş yönü</span>
+        <span><i class="line" style="background:var(--series-1)"></i>kamera ekseni (−Z)</span>
+        <span><i style="background:var(--eclipse-band); outline:1px solid var(--axis)"></i>tutulma yayı</span>
+      </div>
+      <div class="chart timeline" id="chart-timeline"></div>
+    </section>
+
+    <section class="panel" aria-label="Telemetri grafikleri">
+      <div class="chart-toolbar">
+        <div class="tabs" role="tablist" aria-label="Alt sistem">
+          <button class="tab" role="tab" type="button" data-tab="adcs" aria-selected="true">Yönelim</button>
+          <button class="tab" role="tab" type="button" data-tab="eps" aria-selected="false">Güç</button>
+          <button class="tab" role="tab" type="button" data-tab="thermal" aria-selected="false">Isıl</button>
+          <button class="tab" role="tab" type="button" data-tab="payload" aria-selected="false">Faydalı yük</button>
+        </div>
+        <label class="field" style="flex-direction:row; align-items:center; gap:8px"><span>Pencere</span>
+          <select id="sel-window">
+            <option value="600">son 10 dk</option>
+            <option value="5700" selected>son 1 yörünge</option>
+            <option value="11400">son 2 yörünge</option>
+            <option value="0">tümü</option>
+          </select>
+        </label>
+      </div>
+      <div id="charts"></div>
+    </section>
+  </div>
+
+  <section class="faults">
+    <div class="panel">
+      <div class="panel-head"><h2>Arıza enjekte et</h2><span class="hint">şu andan itibaren etkin olur</span></div>
+      <form class="fault-form" id="fault-form">
+        <label class="field grow"><span>Arıza</span><select id="sel-fault"></select></label>
+        <label class="field"><span id="lbl-severity">Şiddet</span><input id="inp-severity" type="number" step="any"></label>
+        <button class="primary" type="submit">Enjekte et</button>
+      </form>
+      <p class="fault-desc" id="fault-desc"></p>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Etkin arızalar</h2><button id="btn-clear" type="button">Hepsini kaldır</button></div>
+      <ul class="fault-list" id="fault-list"><li class="empty">Etkin arıza yok. Uydu nominal çalışıyor.</li></ul>
+    </div>
+  </section>
+
+  <section class="panel">
+    <details id="tele-details">
+      <summary>Telemetri çerçevesi: 50 kanal, anlık değerler</summary>
+      <div class="table-scroll"><div class="tele-grid" id="tele-grid"></div></div>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <p><strong>Bu sayfa ne çalıştırıyor?</strong> Trick simülatöründeki C++ modellerinin aynısı WebAssembly'ye derlendi; sunucu yok, hesap tarayıcınızda yapılıyor (<span id="engine">yükleniyor…</span>). Yerel derlemeyle 50 kanalda karşılaştırıldı: en büyük fark tam ölçeğin 5×10⁻¹⁴'ü.</p>
+    <p>Buradaki arıza enjektörü tanıtım amaçlıdır; veri kümesinin enjektörü ayrı bir bileşendir ve veri kümesi yalnız Trick ile üretilir. Sensör arızalarının şiddeti kanalın nominal ölçeği σ cinsindendir.</p>
+  </footer>
+</div>
+<!-- body:end -->
+<script>window.SATOOD_BASE = "dist/";</script>
+<script src="app.js"></script>
+</body>
+</html>

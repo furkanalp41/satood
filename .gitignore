@@ -38,3 +38,5 @@ sim/DP_Product/
 .claude/settings.local.json
 # Claude Code ajan çalışma kopyaları (isolation: worktree)
 .claude/worktrees/
+# web sürümü derleme çıktısı (make web)
+web/dist/

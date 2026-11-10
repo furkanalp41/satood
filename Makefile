@@ -3,7 +3,7 @@ GHCR_IMAGE ?= ghcr.io/furkanalp41/satood-trick:25.1.1
 DOCKER_RUN  = docker run --rm -it -v $(CURDIR):/work -w /work $(IMAGE)
 DOCKER_EXEC = docker run --rm -v $(CURDIR):/work -w /work/sim $(IMAGE)
 
-.PHONY: pull push-image image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan
+.PHONY: pull push-image image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan web web-test web-serve
 
 pull:             ## Hazır Trick imajını GHCR'den çek (derlemeye gerek yok; gh'de read:packages yetkisi gerekir)
 	gh auth token | docker login ghcr.io -u "$$(gh api user --jq .login)" --password-stdin
@@ -68,6 +68,19 @@ plan:             ## bu haftaki görevlerim
 
 mock:             ## data/mock sahte veri kümesi
 	uv run python -m satood.mock --out data/mock --nominal 20 --faulty 60
+
+web:              ## Simülatörü tarayıcı için derle (WebAssembly; em++ yoksa Docker emscripten/emsdk)
+	bash web/build.sh
+	python3 web/make_page.py
+
+web-test: web     ## Web derlemesinin duman testi (Node): görev çizelgesi + yerel derlemeyle 50 kanal karşılaştırması
+	cmake -S tests/cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release >/dev/null
+	cmake --build build/cpp -j --target satood_run
+	./build/cpp/satood_run --out build/web_reference.csv
+	node web/test/smoke.mjs build/web_reference.csv
+
+web-serve:        ## Web sürümünü http://127.0.0.1:8791 adresinde sun (önce: make web)
+	python3 -m http.server 8791 --bind 127.0.0.1 --directory web
 
 check: lint test-py test-cpp  ## CI'nın yerel karşılığı
 	uv run python scripts/gen_channels.py --check
