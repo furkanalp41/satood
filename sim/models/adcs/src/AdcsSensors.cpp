@@ -24,9 +24,14 @@ void AdcsSensors::init() {
     for (double& b : mag_bias) b = rng.normal(0.0, mag_bias_sigma);
     const Vec3 tilt{rng.normal(0.0, mag_misalign_sigma), rng.normal(0.0, mag_misalign_sigma),
                     rng.normal(0.0, mag_misalign_sigma)};
-    const Mat3 m = Mat3::identity() + Mat3::skew(tilt) +
-                   Mat3::diag(rng.normal(0.0, mag_scale_sigma), rng.normal(0.0, mag_scale_sigma),
-                              rng.normal(0.0, mag_scale_sigma));
+    // One draw per statement: the evaluation order of function arguments is unspecified in C++ (GCC goes
+    // right to left, Clang left to right), so three draws inside one call gave a different spacecraft per
+    // compiler for the same seed. The order below (z, y, x) is the one GCC produced, so every Linux / Trick
+    // result is unchanged.
+    const double scale_z = rng.normal(0.0, mag_scale_sigma);
+    const double scale_y = rng.normal(0.0, mag_scale_sigma);
+    const double scale_x = rng.normal(0.0, mag_scale_sigma);
+    const Mat3 m = Mat3::identity() + Mat3::skew(tilt) + Mat3::diag(scale_x, scale_y, scale_z);
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 3; ++c) mag_matrix[r][c] = m.m[r][c];
 }

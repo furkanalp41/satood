@@ -14,6 +14,10 @@
 
 ### C++ (sim/models)
 - C++17, `sim/models/<alt_sistem>/{include,src}`; **Trick başlığı include edilmez** (ADR-001).
+- **Rastgele çekişler ifade başına bir tane:** `f(rng.normal(), rng.normal())` yazma. C++ fonksiyon
+  argümanlarının hesaplanma sırasını belirlemez (GCC sağdan sola, Clang soldan sağa); aynı tohum derleyiciye
+  göre farklı sonuç verir. Her çekişi ayrı bir deyimde adlandır ya da küme parantezli ilklendirme kullan
+  (`Vec3 v{rng.normal(), rng.normal(), rng.normal()}` soldan sağa garantilidir).
 - Her başlıkta Trick header bloğu: `PURPOSE`, `.cpp` varsa `LIBRARY DEPENDENCIES`.
 - Trick'in göreceği üyeler (input.py'dan ayarlanan veya DR ile kaydedilen) düz tipler/diziler:
   `double r_eci[3]; /* (m) position */` — birim parantez içinde, Trick/udunits biçiminde.
