@@ -11,9 +11,9 @@ version: 1
 rate_hz: 1.0
 channels:
   # ---------------- ADCS ----------------
-  - {name: adcs.gyro_x,       unit: rad/s,  kind: sensor, range: [-0.05, 0.05],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız X (gövde)"}
-  - {name: adcs.gyro_y,       unit: rad/s,  kind: sensor, range: [-0.05, 0.05],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Y"}
-  - {name: adcs.gyro_z,       unit: rad/s,  kind: sensor, range: [-0.05, 0.05],   sigma_ref: 2.0e-4, desc: "Gyro açısal hız Z"}
+  - {name: adcs.gyro_x,       unit: rad/s,  kind: sensor, range: [-0.1, 0.1],     sigma_ref: 2.0e-4, desc: "Gyro açısal hız X (gövde)"}
+  - {name: adcs.gyro_y,       unit: rad/s,  kind: sensor, range: [-0.1, 0.1],     sigma_ref: 2.0e-4, desc: "Gyro açısal hız Y"}
+  - {name: adcs.gyro_z,       unit: rad/s,  kind: sensor, range: [-0.1, 0.1],     sigma_ref: 2.0e-4, desc: "Gyro açısal hız Z"}
   - {name: adcs.mag_x,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre X"}
   - {name: adcs.mag_y,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre Y"}
   - {name: adcs.mag_z,        unit: T,      kind: sensor, range: [-6.0e-5, 6.0e-5], sigma_ref: 2.0e-7, desc: "Magnetometre Z"}
@@ -21,9 +21,9 @@ channels:
   - {name: adcs.sun_y,        unit: "1",    kind: sensor, range: [-1.0, 1.0],     sigma_ref: 5.0e-3, desc: "Güneş birim vektörü Y"}
   - {name: adcs.sun_z,        unit: "1",    kind: sensor, range: [-1.0, 1.0],     sigma_ref: 5.0e-3, desc: "Güneş birim vektörü Z"}
   - {name: adcs.sun_valid,    unit: "1",    kind: flag,   range: [0, 1],          sigma_ref: 0.0,    desc: "Güneş sensörü geçerli (tutulmada 0)"}
-  - {name: adcs.rw1_speed,    unit: rad/s,  kind: sensor, range: [-630, 630],     sigma_ref: 0.5,    desc: "RW1 hızı (takometre)"}
-  - {name: adcs.rw2_speed,    unit: rad/s,  kind: sensor, range: [-630, 630],     sigma_ref: 0.5,    desc: "RW2 hızı"}
-  - {name: adcs.rw3_speed,    unit: rad/s,  kind: sensor, range: [-630, 630],     sigma_ref: 0.5,    desc: "RW3 hızı"}
+  - {name: adcs.rw1_speed,    unit: rad/s,  kind: sensor, range: [-640, 640],     sigma_ref: 0.5,    desc: "RW1 hızı (takometre)"}
+  - {name: adcs.rw2_speed,    unit: rad/s,  kind: sensor, range: [-640, 640],     sigma_ref: 0.5,    desc: "RW2 hızı"}
+  - {name: adcs.rw3_speed,    unit: rad/s,  kind: sensor, range: [-640, 640],     sigma_ref: 0.5,    desc: "RW3 hızı"}
   - {name: adcs.rw1_current,  unit: A,      kind: sensor, range: [0.0, 0.4],      sigma_ref: 5.0e-3, desc: "RW1 motor akımı"}
   - {name: adcs.rw2_current,  unit: A,      kind: sensor, range: [0.0, 0.4],      sigma_ref: 5.0e-3, desc: "RW2 motor akımı"}
   - {name: adcs.rw3_current,  unit: A,      kind: sensor, range: [0.0, 0.4],      sigma_ref: 5.0e-3, desc: "RW3 motor akımı"}
@@ -36,8 +36,8 @@ channels:
   - {name: eps.sa_py_current, unit: A,      kind: sensor, range: [0.0, 1.5],      sigma_ref: 5.0e-3, desc: "Güneş paneli +Y akımı"}
   - {name: eps.sa_my_current, unit: A,      kind: sensor, range: [0.0, 1.5],      sigma_ref: 5.0e-3, desc: "Güneş paneli -Y akımı"}
   - {name: eps.sa_dep_current, unit: A,     kind: sensor, range: [0.0, 2.2],      sigma_ref: 8.0e-3, desc: "Açılır panel dizisi (+Z, 2 panel tek dizi) akımı"}
-  - {name: eps.bus_voltage,   unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Ana bus gerilimi"}
-  - {name: eps.batt_voltage,  unit: V,      kind: sensor, range: [6.4, 8.4],      sigma_ref: 1.0e-2, desc: "Batarya terminal gerilimi"}
+  - {name: eps.bus_voltage,   unit: V,      kind: sensor, range: [6.4, 8.5],      sigma_ref: 1.0e-2, desc: "Ana bus gerilimi"}
+  - {name: eps.batt_voltage,  unit: V,      kind: sensor, range: [6.4, 8.5],      sigma_ref: 1.0e-2, desc: "Batarya terminal gerilimi"}
   - {name: eps.batt_current,  unit: A,      kind: sensor, range: [-2.0, 2.6],     sigma_ref: 1.0e-2, desc: "Batarya akımı (+ şarj)"}
   - {name: eps.batt_soc_est,  unit: "1",    kind: state,  range: [0.3, 1.0],      sigma_ref: 2.0e-3, desc: "SoC tahmini (coulomb sayacı)"}
   - {name: eps.load_current,  unit: A,      kind: sensor, range: [0.2, 2.0],      sigma_ref: 8.0e-3, desc: "Toplam yük akımı"}

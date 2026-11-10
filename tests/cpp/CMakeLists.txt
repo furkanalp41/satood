@@ -23,6 +23,10 @@ file(GLOB TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_*.cc)
 add_executable(model_tests ${TEST_SOURCES})
 target_link_libraries(model_tests PRIVATE satood_models GTest::gtest_main)
 
+# Trick-free reference run of the whole spacecraft (compared with the Trick log by sim_smoke_check.py).
+add_executable(satood_run ${CMAKE_CURRENT_SOURCE_DIR}/tools/satood_run.cc)
+target_link_libraries(satood_run PRIVATE satood_models)
+
 include(GoogleTest)
 enable_testing()
 gtest_discover_tests(model_tests)

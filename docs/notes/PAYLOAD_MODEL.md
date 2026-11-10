@@ -1,7 +1,7 @@
 # Faydalı yük + iletişim modeli (T17)
 
 Kod: `sim/models/payload/` (`Payload`) · Testler: `tests/cpp/test_payload.cc` · Karar: ADR-009 (iletişim bu modelde) ·
-Arayüz: [INTERFACES](../INTERFACES.md) §4.1–§4.2 · S_define bağlantısı T19'da (bu PR yalnız `##include` ekler).
+Arayüz: [INTERFACES](../INTERFACES.md) §4.1–§4.2 · S_define bağlantısı T19'da yapıldı (`PayloadSimObject`, P70; [INTEGRATION](INTEGRATION.md)).
 
 ## Job ve zaman semantiği
 

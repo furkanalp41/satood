@@ -281,6 +281,10 @@ Her satır için `tests/cpp/test_coupling_*.cc` veya Trick seviyesinde bir senar
   Recording (`DRAscii`, 1 Hz), checkpoint (hata ayıklama), variable server (canlı izleme, opsiyonel).
 - **Kendi integratörümüz:** modeller kendi sabit adımlı RK4'ünü yapar (ADR-001). Trick `IntegLoop`
   kullanılmaz; böylece modeller Trick dışında birebir aynı sonuçla test edilir.
+- **Trick'siz zamanlayıcı (T19):** `sim/models/system/Spacecraft`, `S_define`'daki job tablosunun kopyasıdır
+  (host bağlaşım testleri, web sürümü). `make run-nominal` her koşuda Trick telemetrisini bu zamanlayıcıyla
+  50 kanalda karşılaştırır; ikisi bit-aynıdır ([INTEGRATION](notes/INTEGRATION.md)). Veri kümesi yalnız Trick
+  ile üretilir.
 - **Monte Carlo:** Trick MC yerine kendi kampanya koşucumuz (ADR-003): her koşu bağımsız süreç,
   `run_xxxxx/` dizini, tamamlanma işareti ile **kaldığı yerden devam** (laptop kapanmalarına dayanıklı).
 

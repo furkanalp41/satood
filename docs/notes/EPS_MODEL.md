@@ -1,7 +1,7 @@
 # EPS modeli — denklemler, parametreler, doğrulama (T15)
 
 Kod: `sim/models/eps/` (`Eps`, `EpsParams`) · Testler: `tests/cpp/test_eps.cc` · Arayüz: [INTERFACES](../INTERFACES.md)
-§3–§4.3 · S_define bağlantısı T19'da (bu PR yalnız `##include` ekler; job listesi `S_define` TODO(T15) notunda).
+§3–§4.3 · S_define bağlantısı T19'da yapıldı (`EpsSimObject`: P30 step, P40 measure, P60 count; [INTEGRATION](INTEGRATION.md)).
 
 ## 1. Job'lar ve zaman semantiği
 

@@ -22,14 +22,22 @@ LIBRARY DEPENDENCIES: ()
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
-//   P10 env  | P20 faults.component | P30 adcs -> eps -> thermal propagate (S_define order)
-//   P40 sensors | P50 faults.sensor | P60 fsw | P70 payload | P80 telemetry pack
-// Rates: ADCS/sensors/FSW 0.1 s; orbit/EPS/thermal/payload/telemetry 1.0 s.
-// Timing (INTERFACES.md): propagate jobs start at t = dt and integrate [t - dt, t];
-// instantaneous jobs start at t = 0. DR at time t records the state at time t.
+//   P10 env | P20 faults.component (T20) | P30 propagate: adcs -> eps -> thermal (sim object order)
+//   P40 sensors | P50 faults.sensor (T20)
+//   P60 coulomb counter -> P61 mode manager -> P62 ADCS estimator + control law (FSW sub-phases)
+//   P70 payload + communications | P80 telemetry pack
+// Rates: ADCS dynamics / sensors / control 0.1 s; orbit / EPS / thermal / mode manager / payload /
+// telemetry 1.0 s.
+// Timing (INTERFACES.md): propagate jobs start at t = dt and integrate [t - dt, t]; instantaneous jobs
+// start at t = 0. DR at time t records the state at time t.
+// Initialization order is explicit (P1 ... P7): mode manager (t = 0 command, heater thresholds) -> env ->
+// ADCS -> thermal (thermostat at t = 0) -> EPS (operating point at t = 0) -> payload -> telemetry.
+//
+// sim/models/system/include/Spacecraft.hh mirrors this job table without Trick (host tests, web demo).
+// KEEP THE TWO IN STEP: `make run-nominal` compares the Trick telemetry with that scheduler.
 
 // Shared inter-subsystem signals. Each struct has exactly one producer (INTERFACES.md);
-// models receive them as job arguments, e.g. eps.step(1.0, sig.env, sig.att, ...).
+// models receive them as job arguments, e.g. eps.model.step(1.0, *env, *att, ...).
 class SignalsSimObject : public Trick::SimObject {
 public:
     EnvironmentOut env;
@@ -52,7 +60,7 @@ public:
     EnvironmentOut* out;  /* ** -> sig.env, set in create_connections */
 
     EnvSimObject() : out(0) {
-        ("initialization") model.init(*out);
+        P2 ("initialization") model.init(*out);
         P10 (1.0, 1.0, "scheduled") model.step(1.0, *out);
     }
 };
@@ -72,28 +80,86 @@ public:
     ModeCommand* cmd;         /* ** -> sig.cmd */
 
     AdcsSimObject() : env(0), act(0), faults(0), power(0), att(0), demand(0), meas(0), cmd(0) {
-        ("initialization") dyn.init(*env, *power, *att, *demand);
-        ("initialization") sensors.init();
+        P3 ("initialization") dyn.init(*env, *power, *att, *demand);
+        P3 ("initialization") sensors.init();
         P30 (0.1, 0.1, "scheduled") dyn.step(0.1, *env, *act, *faults, *power, *att, *demand);
         P40 (0.1, "scheduled") sensors.measure(0.1, *env, *att, dyn, *meas);
-        P60 (0.1, "scheduled") fsw.step(0.1, *env, *cmd, *meas, *act);
+        P62 (0.1, "scheduled") fsw.step(0.1, *env, *cmd, *meas, *act);
     }
 };
 
-// Next sim objects follow the EnvSimObject/AdcsSimObject pattern: pointers to sig.* (marked /* ** */),
-// wired in create_connections(), passed as *ptr to the jobs (docs/INTERFACES.md 1). Declare them in
-// this order so that P30 runs ADCS -> EPS -> thermal at the same t (INTERFACES 3).
-// TODO(T15):     EpsSimObject      P30 (1.0, 1.0) step: env, att, demand, thermal, faults -> power;
-//                                  P40 (1.0) EPS sensors -> meas
-//                                  P60 (1.0) count: coulomb counter integrates the P50 (post-fault)
-//                                  eps.batt_current -> power.soc_est (declare before FswSimObject)
-// TODO(T16):     ThermalSimObject  P30 (1.0, 1.0) step: env, att, power, faults, cmd -> thermal, demand[HEATER];
-//                                  P40 (1.0) sensors -> meas
-// TODO(T17):     PayloadSimObject  P70 (1.0) payload + comms: cmd, power, faults, thermal -> payload_req,
-//                                  demand[PAYLOAD, COMMS], meas (pl.*, com.tx_on)
-// TODO(T19):     FswSimObject      P61 (1.0) mode manager: meas, payload_req -> cmd, fsw.mode (model: T18,
-//                                  fsw/include/ModeManager.hh). FSW sub-phases: P60 eps.count, P61 mode
-//                                  manager, P62 ADCS estimator + control law (move adcs fsw.step to P62).
+// Declared after AdcsSimObject and before ThermalSimObject: P30 runs ADCS -> EPS -> thermal at the same t.
+class EpsSimObject : public Trick::SimObject {
+public:
+    Eps model;
+    EnvironmentOut* env;      /* ** -> sig.env */
+    AttitudeState* att;       /* ** -> sig.att */
+    ThermalState* thermal;    /* ** -> sig.thermal */
+    ComponentFaults* faults;  /* ** -> sig.faults */
+    PowerDemand* demand;      /* ** -> sig.demand */
+    PowerState* power;        /* ** -> sig.power */
+    MeasurementFrame* meas;   /* ** -> sig.meas */
+
+    EpsSimObject() : env(0), att(0), thermal(0), faults(0), demand(0), power(0), meas(0) {
+        P5 ("initialization") model.init(*env, *att, *thermal, *demand, *power);
+        P30 (1.0, 1.0, "scheduled") model.step(1.0, *env, *att, *thermal, *faults, *demand, *power);
+        P40 (1.0, "scheduled") model.measure(*meas);
+        // Coulomb counter: integrates the MEASURED battery current (after the P50 sensor faults).
+        P60 (1.0, "scheduled") model.count(1.0, *meas);
+    }
+};
+
+class ThermalSimObject : public Trick::SimObject {
+public:
+    Thermal model;
+    EnvironmentOut* env;      /* ** -> sig.env */
+    AttitudeState* att;       /* ** -> sig.att */
+    PowerState* power;        /* ** -> sig.power */
+    ModeCommand* cmd;         /* ** -> sig.cmd */
+    ComponentFaults* faults;  /* ** -> sig.faults */
+    PowerDemand* demand;      /* ** -> sig.demand */
+    ThermalState* state;      /* ** -> sig.thermal */
+    MeasurementFrame* meas;   /* ** -> sig.meas */
+
+    ThermalSimObject() : env(0), att(0), power(0), cmd(0), faults(0), demand(0), state(0), meas(0) {
+        P4 ("initialization") model.init(*cmd, *faults, *demand, *state);
+        P30 (1.0, 1.0, "scheduled") model.step(1.0, *env, *att, *power, *cmd, *faults, *demand, *state);
+        P40 (1.0, "scheduled") model.measure(*meas);
+    }
+};
+
+// FSW mode manager (T18): after the coulomb counter (P60), before the ADCS control law (P62).
+class FswSimObject : public Trick::SimObject {
+public:
+    ModeManager mode;
+    PayloadRequest* request;  /* ** -> sig.payload_req */
+    MeasurementFrame* meas;   /* ** -> sig.meas */
+    ModeCommand* cmd;         /* ** -> sig.cmd */
+
+    FswSimObject() : request(0), meas(0), cmd(0) {
+        P1 ("initialization") mode.init(*cmd);
+        P61 (1.0, "scheduled") mode.step(1.0, *request, *meas, *cmd);
+    }
+};
+
+class PayloadSimObject : public Trick::SimObject {
+public:
+    Payload model;
+    ModeCommand* cmd;         /* ** -> sig.cmd */
+    PowerState* power;        /* ** -> sig.power */
+    ThermalState* thermal;    /* ** -> sig.thermal */
+    ComponentFaults* faults;  /* ** -> sig.faults */
+    PowerDemand* demand;      /* ** -> sig.demand */
+    PayloadRequest* request;  /* ** -> sig.payload_req */
+    MeasurementFrame* meas;   /* ** -> sig.meas */
+
+    PayloadSimObject() : cmd(0), power(0), thermal(0), faults(0), demand(0), request(0), meas(0) {
+        P6 ("initialization") model.init(*thermal);
+        P70 (1.0, "scheduled") model.step(1.0, exec_get_sim_time(), *cmd, *power, *thermal, *faults, *demand,
+                                          *request, *meas);
+    }
+};
+
 // TODO(T20):     FaultsSimObject   P20 (1.0) apply_component -> faults; P50 (0.1) apply_sensor -> meas
 
 class TelemetrySimObject : public Trick::SimObject {
@@ -102,20 +168,25 @@ public:
     MeasurementFrame* meas;   /* ** -> sig.meas */
 
     TelemetrySimObject() : meas(0) {
-        ("initialization") bus.clear();
+        P7 ("initialization") bus.clear();
         P80 (1.0, "scheduled") bus.pack(*meas);
-        // TODO(T19/T20): fault labels from the FaultInjector
+        // TODO(T20): fault labels from the FaultInjector
     }
 };
 
 SignalsSimObject sig;
 EnvSimObject env;
 AdcsSimObject adcs;
+EpsSimObject eps;
+ThermalSimObject thermal;
+FswSimObject fsw;
+PayloadSimObject payload;
 TelemetrySimObject tlm;
 
 // Wire producers to the shared signals (runs before any job).
 void create_connections() {
     env.out = &sig.env;
+
     adcs.env = &sig.env;
     adcs.act = &sig.act;
     adcs.faults = &sig.faults;
@@ -124,5 +195,35 @@ void create_connections() {
     adcs.demand = &sig.demand;
     adcs.meas = &sig.meas;
     adcs.cmd = &sig.cmd;
+
+    eps.env = &sig.env;
+    eps.att = &sig.att;
+    eps.thermal = &sig.thermal;
+    eps.faults = &sig.faults;
+    eps.demand = &sig.demand;
+    eps.power = &sig.power;
+    eps.meas = &sig.meas;
+
+    thermal.env = &sig.env;
+    thermal.att = &sig.att;
+    thermal.power = &sig.power;
+    thermal.cmd = &sig.cmd;
+    thermal.faults = &sig.faults;
+    thermal.demand = &sig.demand;
+    thermal.state = &sig.thermal;
+    thermal.meas = &sig.meas;
+
+    fsw.request = &sig.payload_req;
+    fsw.meas = &sig.meas;
+    fsw.cmd = &sig.cmd;
+
+    payload.cmd = &sig.cmd;
+    payload.power = &sig.power;
+    payload.thermal = &sig.thermal;
+    payload.faults = &sig.faults;
+    payload.demand = &sig.demand;
+    payload.request = &sig.payload_req;
+    payload.meas = &sig.meas;
+
     tlm.meas = &sig.meas;
 }
