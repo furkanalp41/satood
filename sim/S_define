@@ -18,6 +18,7 @@ LIBRARY DEPENDENCIES: ()
 ##include "eps/include/Eps.hh"
 ##include "thermal/include/Thermal.hh"
 ##include "payload/include/Payload.hh"
+##include "fsw/include/ModeManager.hh"
 ##include "telemetry/include/TelemetryBus.hh"
 
 // Phase map (ARCHITECTURE 4.2):
@@ -90,7 +91,9 @@ public:
 //                                  P40 (1.0) sensors -> meas
 // TODO(T17):     PayloadSimObject  P70 (1.0) payload + comms: cmd, power, faults, thermal -> payload_req,
 //                                  demand[PAYLOAD, COMMS], meas (pl.*, com.tx_on)
-// TODO(T18):     FswSimObject      P60 (0.1) mode manager -> cmd
+// TODO(T19):     FswSimObject      P61 (1.0) mode manager: meas, payload_req -> cmd, fsw.mode (model: T18,
+//                                  fsw/include/ModeManager.hh). FSW sub-phases: P60 eps.count, P61 mode
+//                                  manager, P62 ADCS estimator + control law (move adcs fsw.step to P62).
 // TODO(T20):     FaultsSimObject   P20 (1.0) apply_component -> faults; P50 (0.1) apply_sensor -> meas
 
 class TelemetrySimObject : public Trick::SimObject {

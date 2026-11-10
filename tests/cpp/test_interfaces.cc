@@ -38,6 +38,12 @@ TEST(Interfaces, DefaultsAreNominal) {
     EXPECT_LT(c.heater_on_temp, c.heater_off_temp);  // thermostat hysteresis
     AttitudeState a;
     EXPECT_EQ(a.q_b_i[0], 1.0);
+    // T18 additions: neutral defaults (every load powered, no imaging window known).
+    PowerState power;
+    for (int enabled : power.load_enabled) EXPECT_EQ(enabled, 1);
+    PayloadRequest request;
+    EXPECT_EQ(request.imaging_window, 0);
+    EXPECT_LT(request.time_to_imaging, 0.0);
 }
 
 TEST(Interfaces, IndexEnumsFollowChannelOrder) {

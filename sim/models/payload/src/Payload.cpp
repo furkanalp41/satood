@@ -47,6 +47,15 @@ bool Payload::in_window(double t, int count, const double* start, const double* 
     return false;
 }
 
+double Payload::time_to_next_window(double t, int count, const double* start) {
+    double best = -1.0;
+    for (int i = 0; i < std::min(count, static_cast<int>(PAYLOAD_MAX_WINDOWS)); ++i) {
+        const double wait = start[i] - t;
+        if (wait >= 0.0 && (best < 0.0 || wait < best)) best = wait;
+    }
+    return best;
+}
+
 void Payload::init(const ThermalState& thermal) {
     rng.seed(seed, satood::Stream::Payload);
     detector_temp = thermal.temp[TH_PAYLOAD];
@@ -63,17 +72,20 @@ void Payload::step(double dt, double t, const ModeCommand& cmd, const PowerState
     const bool pass = in_window(t, pass_count, pass_start, pass_end);
     const bool safe = cmd.mode == MODE_SAFE;
 
-    // Requests to FSW (information; FSW decides the mode and the pointing).
+    // Requests to FSW (information; FSW decides the mode and the pointing). time_to_imaging lets FSW start
+    // the nadir slew ahead of the window (T18).
     request.imaging_window = imaging_window;
     request.downlink_window = pass;
+    request.time_to_imaging = imaging_window ? 0.0 : time_to_next_window(t, imaging_count, imaging_start);
 
     // Payload state: off in SAFE (power-cycled, which clears a latch-up only while SAFE lasts: an active C5
-    // returns on exit), imaging only when FSW is in IMAGING and allows it, standby otherwise.
-    if (safe) state = PL_OFF;
+    // returns on exit) and off while the EPS undervoltage protection has opened its switch (no power: no
+    // images, no data); imaging only when FSW is in IMAGING and allows it, standby otherwise.
+    if (safe || !power.load_enabled[LOAD_PAYLOAD]) state = PL_OFF;
     else if (imaging_window && cmd.mode == MODE_IMAGING && cmd.payload_enable) state = PL_IMAGING;
     else state = PL_STANDBY;
-    // Transmitter (ADR-009): on during a ground pass unless SAFE.
-    tx_on = pass && !safe;
+    // Transmitter (ADR-009): on during a ground pass unless SAFE or shed by the EPS.
+    tx_on = pass && !safe && power.load_enabled[LOAD_COMMS];
 
     // C5 latch-up: extra current on the powered payload, converted with the bus voltage EPS wrote at t.
     latchup_power = state != PL_OFF ? faults.payload_extra_current * power.bus_voltage : 0.0;

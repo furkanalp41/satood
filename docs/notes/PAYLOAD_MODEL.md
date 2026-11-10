@@ -28,9 +28,11 @@ Faydalı yük görüntülemeye **kendisi karar vermez**: pencereyi `PayloadReque
 FSW (T18) SoC > %50 ise IMAGING moduna ve nadir yönelime geçer (ARCHITECTURE §4.3 mod diyagramı). Böylece
 "görüntüleme → nadir yönelim → panel açısı değişir → güç üretimi düşer" bağlaşımı FSW üzerinden kurulur.
 
-**Bir adımlık istek gecikmesi:** FSW P60'ta, faydalı yük P70'te koşar. Bu yüzden FSW t anında bir önceki P70'in
-yazdığı `PayloadRequest`'i okur: pencere açıldığında IMAGING isteği FSW'ye bir adım sonra ulaşır ve görüntüleme
-nadir dönüşü sürerken başlar. T18'de FSW pencereden önce bir dönüş payı ekleyecek (Furkan, #62 incelemesi).
+**Bir adımlık istek gecikmesi ve dönüş payı (T18):** FSW P61'de, faydalı yük P70'te koşar. Bu yüzden FSW t anında
+bir önceki P70'in yazdığı `PayloadRequest`'i okur. İstek, sonraki pencereye kalan süreyi de taşır
+(`time_to_imaging`: pencere içinde 0, pencere yoksa < 0). Mod yöneticisi pencereden 90 s önce IMAGING'e geçip
+nadire döner ve `payload_enable`'ı yönelim oturunca verir; görüntüleme böylece dönüş bittikten sonra, pencere
+açılırken başlar ([FSW_MODES](FSW_MODES.md)).
 
 **Verici** (ADR-009): `tx_on = yer istasyonu geçişi ∧ mod ≠ SAFE`. Açıkken `LOAD_COMMS` = 4 W ve tampon boşalır.
 `PayloadRequest.downlink_window` FSW'ye yalnız bilgi olarak gider.
@@ -49,8 +51,9 @@ imzası farklı.
 (INTERFACES §4.2). Ek güç EPS tablosuyla faydalı yük düğümüne ısı olarak gider. İmzası `eps.payload_current` ↑,
 `th.t_payload` ve `pl.detector_temp` ↑, SoC eğimi ↓. SAFE'te güç kesildiği için latch-up **yalnız SAFE süresince** temizlenir (gerçek
 uydulardaki koruma yöntemi). Arıza kancası (`payload_extra_current`) C5 aktif olduğu sürece sıfırlanmaz: SAFE'ten
-çıkınca faydalı yük yeniden güçlenir ve ek akım geri döner. T18'deki mod yöneticisi gerilim/akım eşiğiyle SAFE'e
-giriyorsa bu SAFE ↔ NOMINAL salınımına yol açabilir; T18'de ve T20'deki etiket tanımında hesaba katılacak.
+çıkınca faydalı yük yeniden güçlenir ve ek akım geri döner. Mod yöneticisi (T18) SAFE'e SoC tahmini ya da kaba
+limitlerle girer ve çıkış için SoC > 0,60 + 300 s ister; C5'in bu döngüyü tekrarlatıp tekrarlatmadığı T20/T21b'de
+etiket tanımıyla birlikte ölçülecek.
 
 ## Parametreler
 
@@ -88,8 +91,9 @@ Veri hızları ve tampon yalnız `pl.buffer_fill` ölçeğini belirler. Güç ve
   (geçişlerde ~1 W fazla ısı). Arayüz değişikliği gerekmiyor: EPS'e bir parametre (ör. `comms_rf_fraction`)
   eklenip yayılan pay `heat_to_node[TH_OBC]`'dan düşülebilir (Furkan, #62 incelemesi). Bu PR EPS koduna dokunmuyor;
   yalnız not.
-- **EPS yük atma ile çapraz konu (#60):** EPS bara gerilimi düşünce `LOAD_PAYLOAD`/`LOAD_COMMS` yükünü atıyor, ama bu
-  model bunu bilmiyor: `pl.state`, `com.tx_on` ve tampon güç varmış gibi çalışmaya devam ediyor. `PowerState`'e
-  bir "yük atıldı" bayrağı ya da yük atmanın FSW üzerinden yapılması gerekiyor; T18'de birlikte karar verilecek.
+- **EPS yük atma (#60, T18'de çözüldü):** EPS yük anahtarlarının durumunu `PowerState.load_enabled[]` ile yayımlar.
+  Faydalı yük anahtarı açıksa `pl.state = 0` olur ve veri üretilmez; verici anahtarı açıksa `com.tx_on = 0` olur ve
+  tampon boşalmaz (`ShedPayloadIsOffAndProducesNoData` testi). Anahtar durumu bir adım gecikmeyle okunur (EPS P30,
+  bu model P70).
 - Yer istasyonu geçişleri ve görüntüleme hedefleri yörüngeden hesaplanmıyor, takvimden geliyor.
 - Dedektör aşırı ısınma kancası (ARCHITECTURE §4.3) arıza modelinde ayrı bir aile değil, uygulanmadı.

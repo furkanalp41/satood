@@ -166,7 +166,9 @@ P30  eps.propagate()         panel gücü, batarya SoC/gerilim, bus (1 s)
 P30  thermal.propagate()     düğüm sıcaklıkları (1 s) — sıra ADCS → EPS → ısıl (INTERFACES §3)
 P40  sensors.measure()       gerçek durum → gürültülü ölçüm (gyro, mag, güneş, RW tako, EPS/ısıl sensörler)
 P50  faults.apply_sensor()   ölçüm katmanı arızaları (bias, drift, stuck, noise, scale, intermittent)
-P60  fsw.step()              kestirim → mod yöneticisi → kontrol yasası → aktüatör komutları
+P60  eps.count()             coulomb sayacı: ölçülen (arızalı olabilir) akımdan SoC tahmini
+P61  fsw.mode()              mod yöneticisi: onboard limitler, NOMINAL_SUN / IMAGING / SAFE → ModeCommand
+P62  adcs.fsw()              kestirim → kontrol yasası → aktüatör komutları
 P70  payload.step()          takvim, güç/ısı talebi, veri tamponu
 P80  telemetry.pack()        TelemetryBus doldur + etiket akışı (fault_active, family, target, severity)
 ```

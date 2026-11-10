@@ -48,6 +48,9 @@ Bu dosya ile `interfaces.hh` **birlikte** değişir; arayüz değişikliği diğ
   çıktıları `init()` içinde hesaplanır.
 - **Anlık job'lar** (sensörler, arıza enjektörü, FSW, faydalı yük mantığı, telemetri paketleme)
   `(dt, "scheduled")` ile **t = 0'dan** başlar.
+- **FSW alt fazları (T18):** P60 coulomb sayacı (`eps.batt_soc_est`) → P61 mod yöneticisi → P62 ADCS kestirim +
+  kontrol. Hepsi t anının ölçümleriyle çalışır; alt fazlar yalnız aynı t içindeki sırayı sabitler (sim object
+  tanım sırasına bağlı kalmamak için). Ayrıntı: [FSW_MODES](notes/FSW_MODES.md).
 - Sonuç: t anındaki DR kaydı **t anındaki durumu** gösterir; etiket ile telemetri aynı ana aittir ve
   tespit gecikmesi doğru ölçülür. `scripts/sim_smoke_check.py` (`make run-nominal` sonunda) bunu
   regresyona karşı korur: t = 0 kaydı yörüngenin başlangıç durumu olmalı.
@@ -78,12 +81,12 @@ hata ihmal edilebilir (T16'da kararlılık testiyle doğrulanır).
 | `EnvironmentOut` | Çevre — P10, 1 Hz (T11) | ADCS, EPS, ısıl, FSW | r, v, güneş yönü/mesafe/akısı, tutulma, B (ECI), albedo, Dünya IR, β |
 | `AttitudeState` | ADCS dinamiği — P30, 10 Hz (T12) | EPS, ısıl, ADCS sensörleri | q_b_i, ω (gerçek), gövdede güneş/nadir/B |
 | `PowerDemand` | Her yük kendi alanını yazar — alan sahipleri §4.2 | EPS | Yük başına güç talebi (W) |
-| `PowerState` | EPS — P30, 1 Hz (T15) | Isıl, faydalı yük, ADCS, FSW (kayıt) | Bus gerilimi, gerçek SoC, düğüm başına elektriksel kayıp ısı, **panel başına çekilen elektrik gücü** (§4.3) |
+| `PowerState` | EPS — P30, 1 Hz (T15) | Isıl, faydalı yük, ADCS, FSW (kayıt) | Bus gerilimi, gerçek SoC, düğüm başına elektriksel kayıp ısı, **panel başına çekilen elektrik gücü** (§4.3), **yük anahtarı durumu** `load_enabled[]` (T18: yük atılınca 0; faydalı yük bir adım gecikmeyle okur) |
 | `ThermalState` | Isıl — P30, 1 Hz (T16) | EPS, ısıl sensörleri | 10 düğüm sıcaklığı (K), ısıtıcı durumu |
 | `ComponentFaults` | FaultInjector — P20, 1 Hz (T20/T21) | EPS, ısıl, ADCS, faydalı yük | Bileşen arıza kancaları (nötr = 1 / 0) |
-| `PayloadRequest` | Faydalı yük + iletişim — P70, 1 Hz (T17) | FSW | Görüntüleme / downlink penceresi (FSW için bilgi; verici kararı T17'de, §4.2) |
-| `ModeCommand` | FSW mod yöneticisi — P60, 10 Hz (T18) | ADCS kontrol, faydalı yük, ısıl | Mod, yönelim hedefi, faydalı yük izni, ısıtıcı eşikleri |
-| `ActuatorCommand` | FSW kontrol yasası — P60, 10 Hz (T14) | ADCS dinamiği P30 (sonraki adım, ZOH) | RW tork komutu (N·m), MTQ dipol komutu (A·m²) |
+| `PayloadRequest` | Faydalı yük + iletişim — P70, 1 Hz (T17) | FSW | Görüntüleme / downlink penceresi (FSW için bilgi; verici kararı T17'de, §4.2); **`time_to_imaging`** (T18): sonraki pencereye kalan süre, pencere içinde 0, pencere yoksa < 0 — FSW nadir dönüşünü pencereden önce başlatır |
+| `ModeCommand` | FSW mod yöneticisi — **P61, 1 Hz** (T18) | ADCS kontrol, faydalı yük, ısıl | Mod, yönelim hedefi, faydalı yük izni (IMAGING'de yönelim oturunca 1), ısıtıcı eşikleri (SAFE'te düşük) |
+| `ActuatorCommand` | FSW kontrol yasası — **P62**, 10 Hz (T14) | ADCS dinamiği P30 (sonraki adım, ZOH) | RW tork komutu (N·m), MTQ dipol komutu (A·m²) |
 | `MeasurementFrame` | Sensörler P40 (kendi kanalları) → FaultInjector P50 | FSW P60, telemetri P80 | `value[CH_COUNT]` — ölçülen (ve varsa bozulmuş) kanal değerleri |
 
 ### 4.1 Kanal üreticileri
@@ -101,7 +104,7 @@ fazlarında). Sensör kanalları, sensörü taşıyan alt sistemindir; sensör o
 | `th.heater_on` | bayrak | Isıl termostatı (T16) |
 | `pl.state`, `pl.detector_temp`, `pl.buffer_fill` | bayrak / sensör / durum | Faydalı yük (T17) |
 | **`com.tx_on`** | bayrak | **Faydalı yük + iletişim (T17)** — ADR-009 |
-| `fsw.mode` | bayrak | FSW mod yöneticisi (T18) |
+| `fsw.mode` | bayrak | FSW mod yöneticisi (T18) — P61 |
 
 ### 4.2 `PowerDemand` alan sahipleri
 
