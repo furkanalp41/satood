@@ -1,6 +1,6 @@
 # İlgili çalışmalar notu (T03)
 
-BibTeX: [`paper/refs.bib`](../../paper/refs.bib) — 24 kayıt, 6 eksen. Her kayıt birincil kaynaktan doğrulandı
+BibTeX: [`paper/refs.bib`](../../paper/refs.bib) — 27 kayıt, 6 eksen (3'ü 2026-11-10 T64 hedefli aramasıyla eklendi). Her kayıt birincil kaynaktan doğrulandı
 (DOI içerik müzakeresi `curl -LH "Accept: application/x-bibtex" https://doi.org/<DOI>`, Crossref API,
 arXiv API; ICLR kayıtları için arXiv PDF başlığındaki "Published as a conference paper at ICLR" ibaresi).
 Erişim tarihi: 2026-10-22.
@@ -11,12 +11,12 @@ kullanmadan önce tam metin okunmalı.
 
 | Eksen | Kayıtlar |
 |---|---|
-| A. Uzay aracı telemetrisinde AD | hundman2018detecting, kotowski2024european, ruszczak2025opssat |
+| A. Uzay aracı telemetrisinde AD | hundman2018detecting, kotowski2024european, ruszczak2025opssat, nguyen2026toward |
 | B. TSAD değerlendirme eleştirileri | kim2022towards, wu2021current, garg2022evaluation, paparrizos2022tsbuad, paparrizos2022volume |
 | C. Derin AE / Transformer AD | malhotra2016lstm, su2019robust, audibert2020usad, tuli2022tranad, xu2022anomaly |
 | D. Klasik yöntemler | liu2008isolation, scholkopf2001estimating, chen2016xgboost |
-| E. OOD / açık-küme tanıma | hendrycks2017baseline, geng2021recent, yang2024generalized, ruff2020deep |
-| F. Uzay FDIR + sentetik/simülasyon veri | wander2013innovative, kurtoglu2009systematic, saraygordafshari2024enhanced, nasa2026trick |
+| E. OOD / açık-küme tanıma | hendrycks2017baseline, geng2021recent, yang2024generalized, ruff2020deep, neupane2024comparative |
+| F. Uzay FDIR + sentetik/simülasyon veri | wander2013innovative, kurtoglu2009systematic, saraygordafshari2024enhanced, xia2027alternating, nasa2026trick |
 
 **En önemli 5 kaynak** (★, bildirinin konumlandırmasını taşıyanlar): ruff2020deep, ruszczak2025opssat,
 hundman2018detecting, kim2022towards, garg2022evaluation. Bunlarda `Büşra notu:` satırı Büşra'nın kendi
@@ -51,6 +51,14 @@ yorumudur.
 - SatOOD için önemi: "Denetimli > denetimsiz" bulgusunun **dağılım-içi** bir bölmede elde edildiğinin güncel örneği; SatOOD'un sorduğu aile-dışı soruyu açık bırakır.
 - Kaynak: arXiv 2407.04730v1 tam metin.
 - Büşra notu: Tam olarak güvenmezdim; çünkü model testte yalnızca eğitimde gördüğü arıza türlerinde başarılı olmuş, daha önce karşılaşmadığı arızaları tespit edebileceği henüz kanıtlanmamıştır.
+
+### [nguyen2026toward] ESA-ADB üzerinde denetimli/denetimsiz kıyas (2026, arXiv)
+- Problem / veri: Büyük ölçekli gerçek uydu telemetrisi (ESA-ADB, iki görev, farklı zaman ölçekleri); konuşlandırılabilirlik.
+- Yöntem: Denetimli Multiscale CNN, GCN, GAT; denetimsiz Elliptic Envelope ve ECOD.
+- Değerlendirme: Belirlenemedi (abstract); bölmenin zamansal mı olduğu ve anomali tipinin eğitim/test arasında ayrılıp ayrılmadığı abstract'ta yok.
+- Genelleme/OOD: Abstract'ta görülmemiş anomali tipi deneyi yok. Bulgular: denetimli modeller genel olarak daha güçlü, denetimsizler kesinlikte rekabetçi ve hesapça çok ucuz.
+- SatOOD için önemi: "Denetimli > denetimsiz" bulgusunun ESA-ADB'de de tekrarlandığı en güncel örnek; aile-dışı soruyu açık bırakıyor. Bildiride kullanmadan önce bölme kurgusu tam metinden teyit edilmeli.
+- Kaynak: arXiv 2607.07335 abstract (2026-11-10, T64 hedefli araması).
 
 ## B. Zaman serisi AD değerlendirme eleştirileri
 
@@ -199,6 +207,14 @@ yorumudur.
 - Kaynak: arXiv 1906.02694 tam metin.
 - Büşra notu: Bizim modelimiz 12 arıza ailesinden 11’ini gördüğü için görülmemiş arızalara daha iyi genelleme yapabilir; ancak bu durum, özellikle farklı alt sistemleri etkileyen arızalarda başarısını garanti etmez.
 
+### [neupane2024comparative] Makine arızasında yarı-denetimli AD kıyası; görülmeyen arıza tipi deneyi (2024, PHM Europe)
+- Problem / veri: Döner makinelerde titreşim sinyalinden arıza tespiti; üç açık veri kümesi (ör. CWRU rulman).
+- Yöntem: Yalnız normal veriyle eğitilen 7 AD yöntemi (Isolation Forest, LOF, OC-SVM, AE/VAE türevleri), istatistiksel öznitelikler ve skalogram görüntüleri (ResNet50/VGG16 öznitelikleri).
+- Değerlendirme: F1 vb.; rastgele 70/30 bölmeler (10 tekrar).
+- Genelleme/OOD: **Açıkça ele alınıyor (motivasyon deneyi, Şekil 3).** ResNet öznitelikli denetimli Karar Ağacı (normal vs. arızalı) eğitimden 0/1/2 arıza tipi çıkarılarak eğitiliyor, testte bütün tipler var: ortalama F1 0,997 → 0,918 → 0,798. Aynı özniteliklerle yalnız normalden eğitilen Isolation Forest 0,979. Aile zorluğu ayrıca kontrol edilmiyor; tek veri kümesi, tek denetimli model, sinyal titreşim (zaman serisi telemetrisi değil).
+- SatOOD için önemi: Görülmeyen arıza tipinde denetimli sınıflandırıcının çöktüğünün, Deep SAD dışındaki **makine arızası** alanından doğrudan öncülü; bildiride atıf şart. Bizim farkımız: çok değişkenli bağlaşık telemetri, aile düzeyinde LOFO, birden çok denetimli/denetimsiz yöntem ve zorluk farkını ayıran Gap/RelRob.
+- Kaynak: PHME 2024 tam metin (PDF, §1 ve Şekil 3), DOI içerik müzakeresi.
+
 ## F. Uzay FDIR + sentetik/simülasyon veri
 
 ### [wander2013innovative] Uyduda yenilikçi FDIR — bilişsel otomasyon (2013, SysTol)
@@ -224,6 +240,13 @@ yorumudur.
 - Genelleme/OOD: Görülmemiş arıza türüne genelleme deneyi yok; şiddet parametrik değişiyor.
 - SatOOD için önemi: Simülatörle şiddeti kontrol edilen etiketli arıza verisiyle ML eğitmenin doğrudan örneği; ancak tek alt sistem ve iki arıza türü.
 - Kaynak: Crossref abstract.
+
+### [xia2027alternating] Uydu yönelim kontrol sisteminde açık-küme bileşik arıza teşhisi (2027, RESS)
+- Problem / veri: Uydu ACS'de bilinen tekil arızaları sınıflandırıp etiketsiz bilinmeyen **bileşik** arızaları (ör. RW yatak bozulması + yıldız izleyici kayması) tanımak; açık-küme alan uyarlaması.
+- Yöntem: Pekiştirmeli öğrenme ile prototip öğrenmenin dönüşümlü kullanımı; kinetik bilgisi.
+- Değerlendirme / Genelleme: Belirlenemedi; abstract'a erişilemedi (yayıncı 403), yalnız künye + arama özeti. Bir **yöntem** önerisi; denetimli/denetimsiz dedektör kıyası değil.
+- SatOOD için önemi: Uydu ACS'de "bilinmeyen arıza tipi" sorusunun açık-küme teşhis tarafında ele alındığını gösterir; bizim sorumuz (tespit, aile-dışı genelleme, denetimsiz vs. denetimli) farklı. Bildiride kullanmadan önce tam metin okunmalı.
+- Kaynak: Crossref künyesi + DOI içerik müzakeresi (2026-11-10).
 
 ### [nasa2026trick] NASA Trick Simulation Environment (yazılım)
 - Problem / veri: Simülasyonları kurmak için ortak simülasyon yetenekleri ve araçları (repo açıklaması).
@@ -272,23 +295,48 @@ leave-one-family-out ile denetimli ve denetimsiz yöntemleri, aile zorluğu fark
 karşılaştıran bir çalışma görmedik. Bu sınırlı bir taramaya dayanır; bildiri öncesi hedefli bir arama
 ("unseen fault types", "leave-one-fault-out", "fault generalization spacecraft") ile teyit edilmeli.
 
+*Hedefli arama (T64, 2026-11-10).* Web araması (genişletilmiş mod), 7 sorgu: görülmeyen arıza tipi + uzay aracı
+telemetrisi; leave-one-fault-out + çok değişkenli zaman serisi; uydu simülatörü + arıza enjeksiyonu + OOD arıza
+ailesi; "unknown/novel faults" + denetimli/yarı-denetimli; Tennessee Eastman + görülmeyen arıza; uydu ACS
+açık-küme/sıfır-atış teşhis; "generalization gap" + görülmeyen anomali tipi. Öne çıkan adaylar birincil kaynaktan
+(tam metin, arXiv API, Crossref) kontrol edildi. Sonuç:
+- **Yeni ve doğrudan ilgili öncül:** [neupane2024comparative] titreşim verisinde (CWRU) arıza tiplerini eğitimden
+  çıkarınca denetimli sınıflandırıcının F1'i 0,997 → 0,798'e düşüyor, normalden eğitilen Isolation Forest 0,979.
+  Yani "denetimli dedektör görülmeyen arıza tipinde çöker" bulgusu görüntü verisinin [ruff2020deep] dışında
+  **makine arızasında da** var. Ancak tek veri kümesi, tek denetimli model, tek değişkenli titreşim; aile zorluğu
+  kontrol edilmiyor.
+- **Uzay telemetrisinde** denetimli/denetimsiz kıyas hâlâ dağılım-içi: [nguyen2026toward] ESA-ADB'de denetimlileri
+  daha güçlü buluyor, abstract'ta görülmeyen tip bölmesi yok (OPSSAT-AD ile aynı tablo).
+- **Uydu ACS'de bilinmeyen arıza tipi** açık-küme teşhis yöntemi olarak ele alınıyor [xia2027alternating]; bu bir
+  yöntem önerisi, dedektör sınıflarının kıyası değil.
+- Endüstriyel süreçte (TEP) açık-küme/OOD teşhis yöntemleri ve denetimli vs. normalden eğitilen AE kıyasları var
+  (aşağıdaki "eklenmedi" tablosu), ama görülmeyen arıza **ailesi** düzeyinde zorluğu ayıran bir ölçü yok.
+- **Bulunamadı:** çok değişkenli (bağlaşık alt sistemli) uzay aracı telemetrisinde, arıza ailesi düzeyinde
+  leave-one-family-out ile denetimsiz ve denetimli dedektörleri, aile zorluğunu ayırarak (Gap/RelRob) karşılaştıran
+  çalışma.
+*Karar:* "to our knowledge" iddiası **korunabilir**, ama (1) telemetri/uzay aracı ve "zorluk kontrol edilerek"
+niteleyicileri kalmalı, (2) bildiride [neupane2024comparative] ve [ruff2020deep] öncül olarak anılmalı. PHM özeti
+(atıfsız, tek paragraf) bu niteleyicileri zaten taşıyor; değişiklik gerekmiyor. Arama tek kişi, tek gün, web
+araması tabanlı; Scopus/IEEE Xplore taraması yapılmadı.
+
 ## Boşluk ve katkı (bildiri taslağı)
 
 > Existing spacecraft telemetry benchmarks provide expert-labelled anomalies from real missions
 > [hundman2018detecting, kotowski2024european, ruszczak2025opssat], but the fault types they contain are
 > few and uncontrolled, and their splits are temporal or fixed. Consequently, the finding that supervised
-> detectors outperform unsupervised ones [ruszczak2025opssat] has been reported on fixed, in-distribution
-> splits. Evaluation practice is further confounded: point adjustment inflates scores [kim2022towards],
-> and common metrics fail to penalize trivial detectors [garg2022evaluation]. Prior evidence that supervised detectors fail on unseen
-> anomaly classes comes from image benchmarks [ruff2020deep], and simulation-based studies of spacecraft
-> faults cover a single subsystem and vary only severity [saraygordafshari2024enhanced]. To the best of
-> our knowledge, no work quantifies how unsupervised and supervised detectors generalize to fault families
-> unseen during training while controlling fault difficulty. We address this gap with a physics-based,
-> coupled multi-subsystem satellite simulator with parametric fault injection, a leave-one-family-out
-> protocol, and a generalization-gap measure that separates family difficulty from the cost of not having
-> seen a family.
+> detectors outperform unsupervised ones [ruszczak2025opssat, nguyen2026toward] has been reported on fixed,
+> in-distribution splits. Evaluation practice is further confounded: point adjustment inflates scores
+> [kim2022towards], and common metrics fail to penalize trivial detectors [garg2022evaluation]. Prior evidence
+> that supervised detectors fail on unseen anomaly classes comes from image and machinery-vibration benchmarks
+> [ruff2020deep, neupane2024comparative], and simulation-based studies of spacecraft faults cover a single
+> subsystem and vary only severity [saraygordafshari2024enhanced]. To the best of our knowledge, no work
+> quantifies how unsupervised and supervised detectors generalize to fault families unseen during training
+> while controlling fault difficulty. We address this gap with a physics-based, coupled multi-subsystem
+> satellite simulator with parametric fault injection, a leave-one-family-out protocol, and a
+> generalization-gap measure that separates family difficulty from the cost of not having seen a family.
 
-(~180 kelime; "to the best of our knowledge" ifadesi (iii)'teki teyit aramasından sonra korunmalı.)
+(~155 kelime, atıflar hariç. "to the best of our knowledge" ifadesi (iii)'teki hedefli aramadan (2026-11-10) sonra korundu;
+Neupane vd. öncül olarak eklendi.)
 
 > Düzeltme (#48 incelemesi, 2026-10-27): Garg'a atfedilen iddia kaynağın kartındaki ifadeyle hizalandı;
 > "only in-distribution" genellemesi "fixed, in-distribution splits" olarak daraltıldı.
@@ -304,6 +352,9 @@ karşılaştıran bir çalışma görmedik. Bu sınırlı bir taramaya dayanır;
 | Fuertes vd. 2018, NOSTRADAMUS (SpaceOps, 10.2514/6.2018-2559) | Yalnız arama sonucunda görüldü, kayıt açılmadı. |
 | Wu & Keogh nihai cilt/sayfa (vol. 35, 2023?) | Yalnız Semantic Scholar'da; birincil kayıt erken erişim → bib'de erken erişim bilgisi. |
 | LightGBM (NeurIPS 2017) | Denenmedi; GBDT için LightGBM kullanılırsa doğrulanıp eklenmeli. |
+| "Benchmarking Machine Learning Fault Detection Methods on the Tennessee Eastman Process Dataset" (ChemRxiv, 10.26434/chemrxiv.10001628) | T64 aramasında görüldü (denetimli sınıflandırıcılar vs. normalden eğitilen AE, bağımsız üretilmiş veriye genelleme); PDF 403, tarih bilgisi tutarsız → okunmadı. |
+| Wang vd. 2023, GOOFD (arXiv 2306.15266) | Abstract okundu: genelleştirilmiş OOD arıza teşhisi yöntemi (iç karşıtlıklı öğrenme + Mahalanobis); dedektör sınıfı kıyası değil → eklenmedi. |
+| SpaceOps 2025 #480 (denetimsiz + denetimli topluluk) | Yalnız arama özetinde görüldü, kayıt açılmadı. |
 
 Doğrulanmış ama eksen sınırı nedeniyle eklenmeyen (gerekirse eklenebilir): Schmidl vd. 2022 PVLDB
 (10.14778/3538598.3538602, 71 algoritma kıyası); Ruff vd. 2021 Proc. IEEE "A Unifying Review of Deep and
