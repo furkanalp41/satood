@@ -16,7 +16,7 @@
     const video = document.getElementById("hero-video");
     if (video && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       // Video, sahne kurulduktan sonra başlar: açılışta doku ve gölgelendirici yüküyle yarışmasın (donanım video
-      // çözmenin açık olduğu başsız Chrome.da eşzamanlı açılış WebGL bağlamını düşürüyordu).
+      // çözmenin açık olduğu başsız Chrome'da eşzamanlı açılış WebGL bağlamını düşürüyordu).
       window.addEventListener("satood:scene-ready", () => {
         video.src = ASSETS + "hero.mp4";
         if ("IntersectionObserver" in window)
