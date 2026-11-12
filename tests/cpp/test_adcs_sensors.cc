@@ -95,6 +95,34 @@ TEST(AdcsSensors, GyroBiasRandomWalkVarianceGrowsLinearly) {
     EXPECT_NEAR(var / expected_var, 1.0, 0.15);  // 600 samples: ~6 % std of the variance estimate
 }
 
+TEST(AdcsSensors, ConstantErrorsAreDrawnInAFixedOrderOnEveryCompiler) {
+    // Regression: the three magnetometer scale errors were drawn as the arguments of ONE function call. C++
+    // leaves the evaluation order of arguments unspecified (GCC right to left, Clang left to right), so the same
+    // seed built a different spacecraft per compiler (found when the WebAssembly build, compiled with Clang,
+    // disagreed with the native one). The draw sequence is now explicit: gyro bias x y z, magnetometer bias
+    // x y z, misalignment x y z, scale z y x.
+    for (unsigned long long seed : {1ULL, 2ULL, 99ULL}) {
+        AdcsSensors s;
+        s.seed = seed;
+        s.init();
+        satood::Rng ref(seed, satood::Stream::Adcs);
+        for (int i = 0; i < 3; ++i) EXPECT_EQ(s.gyro_bias[i], ref.normal(0.0, s.gyro_bias0_sigma)) << seed;
+        for (int i = 0; i < 3; ++i) EXPECT_EQ(s.mag_bias[i], ref.normal(0.0, s.mag_bias_sigma)) << seed;
+        double tilt[3];
+        for (double& t : tilt) t = ref.normal(0.0, s.mag_misalign_sigma);
+        const double scale_z = ref.normal(0.0, s.mag_scale_sigma);
+        const double scale_y = ref.normal(0.0, s.mag_scale_sigma);
+        const double scale_x = ref.normal(0.0, s.mag_scale_sigma);
+        EXPECT_EQ(s.mag_matrix[0][0], 1.0 + scale_x) << seed;
+        EXPECT_EQ(s.mag_matrix[1][1], 1.0 + scale_y) << seed;
+        EXPECT_EQ(s.mag_matrix[2][2], 1.0 + scale_z) << seed;
+        // Skew part [tilt]x: m[2][1] = tilt_x, m[0][2] = tilt_y, m[1][0] = tilt_z.
+        EXPECT_EQ(s.mag_matrix[2][1], tilt[0]) << seed;
+        EXPECT_EQ(s.mag_matrix[0][2], tilt[1]) << seed;
+        EXPECT_EQ(s.mag_matrix[1][0], tilt[2]) << seed;
+    }
+}
+
 TEST(AdcsSensors, MagnetometerConstantErrorsAndNoise) {
     SensorRig rig;
     rig.init();
