@@ -41,6 +41,69 @@ TEST(Payload, WindowsAreHalfOpen) {
     EXPECT_FALSE(Payload::in_window(55.0, 1, start, end));  // count limits the list
 }
 
+TEST(Payload, RequestCarriesTheTimeToTheNextImagingWindow) {
+    // T18: FSW starts the nadir slew ahead of the window, so the request says how far away it is.
+    const double start[3] = {500.0, 6170.0, 9000.0};
+    EXPECT_DOUBLE_EQ(Payload::time_to_next_window(0.0, 3, start), 500.0);
+    EXPECT_DOUBLE_EQ(Payload::time_to_next_window(500.0, 3, start), 0.0);
+    EXPECT_DOUBLE_EQ(Payload::time_to_next_window(500.5, 3, start), 5669.5);
+    EXPECT_DOUBLE_EQ(Payload::time_to_next_window(7000.0, 2, start), -1.0);  // count limits the list
+    EXPECT_DOUBLE_EQ(Payload::time_to_next_window(9000.1, 3, start), -1.0);
+
+    Rig rig;
+    rig.t = rig.pl.imaging_start[0] - 90.0;
+    rig.step();
+    EXPECT_EQ(rig.request.imaging_window, 0);
+    EXPECT_DOUBLE_EQ(rig.request.time_to_imaging, 90.0);
+    rig.t = rig.pl.imaging_start[0] + 10.0;  // inside the window
+    rig.step();
+    EXPECT_EQ(rig.request.imaging_window, 1);
+    EXPECT_DOUBLE_EQ(rig.request.time_to_imaging, 0.0);
+    rig.t = rig.pl.imaging_end[0];  // window closed: the next one
+    rig.step();
+    EXPECT_DOUBLE_EQ(rig.request.time_to_imaging, rig.pl.imaging_start[1] - rig.pl.imaging_end[0]);
+    rig.t = rig.pl.imaging_end[rig.pl.imaging_count - 1];
+    rig.step();
+    EXPECT_DOUBLE_EQ(rig.request.time_to_imaging, -1.0);
+}
+
+TEST(Payload, ShedPayloadIsOffAndProducesNoData) {
+    // T18: when the EPS undervoltage protection opens the payload / transmitter switch, the model must not
+    // keep imaging or transmitting (pl.state, com.tx_on and the buffer would otherwise disagree with the
+    // delivered power).
+    Rig rig;
+    rig.cmd.mode = MODE_IMAGING;
+    rig.t = rig.pl.imaging_start[0];
+    rig.step();
+    ASSERT_EQ(rig.pl.state, PL_IMAGING);
+    const double produced = rig.pl.data_generated;
+    ASSERT_GT(produced, 0.0);
+
+    rig.power.load_enabled[LOAD_PAYLOAD] = 0;
+    rig.step(5);
+    EXPECT_EQ(rig.pl.state, PL_OFF);
+    EXPECT_EQ(rig.meas.value[CH_PL_STATE], PL_OFF);
+    EXPECT_EQ(rig.demand.power[LOAD_PAYLOAD], 0.0);
+    EXPECT_EQ(rig.pl.data_generated, produced);  // nothing more was produced
+    rig.power.load_enabled[LOAD_PAYLOAD] = 1;
+    rig.step();
+    EXPECT_EQ(rig.pl.state, PL_IMAGING);
+
+    // Transmitter: shed during a pass -> off, the buffer keeps its content.
+    rig.cmd.mode = MODE_NOMINAL_SUN;
+    rig.t = rig.pl.pass_start[0];
+    rig.step();
+    ASSERT_EQ(rig.pl.tx_on, 1);
+    const double sent = rig.pl.data_downlinked, stored = rig.pl.buffer;
+    rig.power.load_enabled[LOAD_COMMS] = 0;
+    rig.step(5);
+    EXPECT_EQ(rig.pl.tx_on, 0);
+    EXPECT_EQ(rig.meas.value[CH_COM_TX_ON], 0);
+    EXPECT_EQ(rig.demand.power[LOAD_COMMS], 0.0);
+    EXPECT_EQ(rig.pl.data_downlinked, sent);
+    EXPECT_EQ(rig.pl.buffer, stored);
+}
+
 TEST(Payload, StateFollowsWindowAndFswPermission) {
     Rig rig;
     rig.t = rig.pl.imaging_start[0] + 10.0;  // inside the first imaging window

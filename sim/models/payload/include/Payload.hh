@@ -65,6 +65,8 @@ public:
               PayloadRequest& request, MeasurementFrame& meas);
 
     static bool in_window(double t, int count, const double* start, const double* end);
+    // Time (s) until the next window start at or after t; < 0 if there is none.
+    static double time_to_next_window(double t, int count, const double* start);
 };
 
 #endif

@@ -207,6 +207,8 @@ void Eps::publish(PowerState& out) {
     for (int k = 0; k < LOAD_COUNT; ++k) {
         load_current[k] = load_power[k] / batt_voltage;
         out.heat_to_node[p.load_heat_node[k]] += load_power[k];
+        // Load switch state over the interval: the payload model must not image or transmit unpowered.
+        out.load_enabled[k] = !(load_shed == SHED_ALL || (load_shed == SHED_NONESSENTIAL && is_nonessential(k)));
     }
     out.heat_to_node[p.mppt_heat_node] += p_mppt_loss;
     out.heat_to_node[p.batt_heat_node] += p_batt_loss;

@@ -84,9 +84,12 @@ public:
                                          it from that face's absorbed solar power (energy counted once),
                                          except PANEL_DEP: the hinged string is thermally isolated, neither
                                          its absorption is added to +Z nor its power subtracted from it */
+    int load_enabled[LOAD_COUNT];     /* (--) 1 = the load switch was closed over the last interval; 0 = shed
+                                         by the undervoltage protection (the load got no power) */
 
     PowerState()
-        : bus_voltage(7.4), soc_true(1.0), heat_to_node{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, panel_power{0, 0, 0, 0} {}
+        : bus_voltage(7.4), soc_true(1.0), heat_to_node{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, panel_power{0, 0, 0, 0},
+          load_enabled{1, 1, 1, 1, 1} {}
 };
 
 // Thermal face node that carries each solar panel. Body panels: the face whose absorbed solar power the panel's
@@ -146,8 +149,10 @@ class PayloadRequest {
 public:
     int imaging_window;     /* (--) 1 inside a scheduled imaging window */
     int downlink_window;    /* (--) 1 inside a ground-station pass */
+    double time_to_imaging; /* (s) time until the next imaging window starts; 0 inside a window;
+                               < 0 = no further window. FSW starts the nadir slew ahead of the window. */
 
-    PayloadRequest() : imaging_window(0), downlink_window(0) {}
+    PayloadRequest() : imaging_window(0), downlink_window(0), time_to_imaging(-1.0) {}
 };
 
 // P60 FSW command output, held over the next interval.

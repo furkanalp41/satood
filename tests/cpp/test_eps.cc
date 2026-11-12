@@ -322,6 +322,36 @@ TEST(Eps, DeadBusDoesNotToggleLoadsEveryInterval) {
     EXPECT_TRUE(reconnected);
 }
 
+TEST(Eps, LoadSwitchStateIsPublishedForThePayloadModel) {
+    // T18: the payload model must know when the undervoltage protection has opened its switch
+    // (PowerState.load_enabled), otherwise it would keep "imaging" without power.
+    Rig rig(0.6);
+    rig.loads(2.0, 3.0, 5.0, 4.0);
+    rig.step();
+    for (int k = 0; k < LOAD_COUNT; ++k) EXPECT_EQ(rig.out.load_enabled[k], 1) << k;
+
+    Rig low(0.15);  // below soc_min: non-essential loads are shed, OBC and ADCS stay on
+    low.env.eclipse = 1.0;
+    low.loads(2.0, 3.0, 5.0, 4.0);
+    low.step();
+    ASSERT_EQ(low.eps.load_shed, SHED_NONESSENTIAL);
+    EXPECT_EQ(low.out.load_enabled[LOAD_OBC], 1);
+    EXPECT_EQ(low.out.load_enabled[LOAD_ADCS], 1);
+    EXPECT_EQ(low.out.load_enabled[LOAD_HEATER], 0);
+    EXPECT_EQ(low.out.load_enabled[LOAD_PAYLOAD], 0);
+    EXPECT_EQ(low.out.load_enabled[LOAD_COMMS], 0);
+    // The switch state agrees with the delivered power.
+    EXPECT_EQ(low.eps.load_power[LOAD_PAYLOAD], 0.0);
+    EXPECT_GT(low.eps.load_power[LOAD_ADCS], 0.0);
+
+    Rig dead(1.0e-5);  // 0.2 A*s left: cannot carry even the essential loads for 1 s -> dead bus, all off
+    dead.env.eclipse = 1.0;
+    dead.loads(2.0, 0.0, 0.0, 0.0);
+    dead.step();
+    ASSERT_EQ(dead.eps.load_shed, SHED_ALL);
+    for (int k = 0; k < LOAD_COUNT; ++k) EXPECT_EQ(dead.out.load_enabled[k], 0) << k;
+}
+
 TEST(Eps, DefaultFaultsAreBitIdenticalToNoHooks) {
     Rig rig(0.6, {0.3, 0.4, std::sqrt(0.75)});
     rig.thermal.temp[TH_PY] = 320.0;

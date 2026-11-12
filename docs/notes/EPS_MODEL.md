@@ -66,8 +66,9 @@ panellerden **çekilmez** (MPPT maksimum güç noktasından uzaklaşır). Yani `
   aralığı taşıyamazsa (SoC 0'ın altına düşecekse) bütün yükler kesilir (`SHED_ALL`, "ölü bus").
 - Ölü bus histerezisi: `SHED_ALL`'dan ancak SoC ≥ `dead_bus_reconnect` (0,02) olunca çıkılır. Histerezis olmadan
   SoC ≈ 0'da zayıf güneşte OBC/ADCS her adımda açılıp kapanıyordu (bir adım şarj, bir adım boşalma). Şimdi bir
-  döngü ~2500 s şarj + ~1400 s boşalma sürer (test `DeadBusDoesNotToggleLoadsEveryInterval`). Hangi yükün atıldığını
-  diğer alt sistemlere bildiren "shed" bayrağı T18'de birlikte tasarlanacak (PR #60 incelemesi).
+  döngü ~2500 s şarj + ~1400 s boşalma sürer (test `DeadBusDoesNotToggleLoadsEveryInterval`). Hangi yükün atıldığı
+  `PowerState.load_enabled[]` ile yayımlanır (T18; test `LoadSwitchStateIsPublishedForThePayloadModel`): faydalı
+  yük modeli anahtarı açık bir yükle çekim yapmaz ya da veri indirmez ([FSW_MODES](FSW_MODES.md)).
 
 **Kayıplar → ısıl düğüm (`heat_to_node`), INTERFACES §4.3:**
 
