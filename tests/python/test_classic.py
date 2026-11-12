@@ -29,9 +29,10 @@ from satood.schema_gen import CHANNEL_INDEX, CHANNEL_NAMES  # noqa: E402
 L = 32
 DURATION = 3000
 ONSET = 1800.0
-# Mock'ta gyro'nun nominal salınımı ~50 σ_ref; 200 σ_ref bias ≈ 4 nominal std (normalize uzayda belirgin bir arıza).
+# Mock'ta gyro'nun nominal salınımı ~100 σ_ref (genlik kanal aralığının 1/4'ü; aralık T19'da dönüşleri kapsayacak
+# şekilde ±0,1 rad/s oldu); 400 σ_ref bias ≈ 4 nominal std (normalize uzayda belirgin bir arıza).
 BIG_BIAS = {"family": "bias", "target": "adcs.gyro_x", "t_onset": ONSET, "t_end": float(DURATION),
-            "severity": 200.0, "profile": "step"}
+            "severity": 400.0, "profile": "step"}
 
 
 @pytest.fixture(scope="module")

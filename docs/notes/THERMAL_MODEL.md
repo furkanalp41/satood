@@ -1,7 +1,7 @@
 # Isıl model — düğüm ağı, denklemler, parametreler, doğrulama (T16)
 
 Kod: `sim/models/thermal/` (`Thermal`, `ThermalParams`) · Testler: `tests/cpp/test_thermal.cc` · Arayüz:
-[INTERFACES](../INTERFACES.md) §3, §4.3 · S_define bağlantısı T19'da (bu PR yalnız `##include` ekler).
+[INTERFACES](../INTERFACES.md) §3, §4.3 · S_define bağlantısı T19'da yapıldı (`ThermalSimObject`: P30 step, P40 measure; [INTEGRATION](INTEGRATION.md)).
 
 ## 1. Düğüm ağı
 

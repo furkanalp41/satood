@@ -33,6 +33,8 @@ sim:              ## Trick simülasyonunu derle (Docker; S_define/başlık deği
 
 run-nominal: sim  ## RUN_nominal koşusu + duman testi (zaman semantiği, şema, yörünge)
 	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_nominal/input.py > RUN_nominal/run.log 2>&1 || (tail -30 RUN_nominal/run.log; exit 1)'
+	@# Trick'siz referans kosu (Spacecraft zamanlayicisi), Trick ile AYNI imajda derlenir; duman testi ikisini karsilastirir.
+	$(DOCKER_EXEC) bash scripts_in_image/reference_run.sh
 	uv run python scripts/sim_smoke_check.py
 
 sim-clean:

@@ -2,6 +2,7 @@
 exec(open("Modified_data/telemetry_dr.py", encoding="utf-8").read())
 exec(open("Modified_data/orbit_dr.py", encoding="utf-8").read())
 exec(open("Modified_data/adcs_dr.py", encoding="utf-8").read())
+exec(open("Modified_data/system_dr.py", encoding="utf-8").read())
 
 trick.exec_set_software_frame(0.1)
 trick.real_time_disable()
@@ -14,5 +15,8 @@ env.model.ltan_hours = 10.5   # RAAN epoch'taki güneşten türetilir (beta ~ 20
 
 trick.stop(11400.0)
 
-# ADCS: kontrolcü yok (T14 gelene kadar) — dinginlikten serbest sürüklenme (gravity gradient + artık dipol)
+# Başlangıç: dingin (w0 = 0), varsayılan yönelim; FSW ilk dakikada güneşe yönelir (SIM-04).
+# Bu dosyadaki değerler modellerin varsayılanlarıdır: Trick'siz referans koşu (Spacecraft, satood_run) aynı
+# varsayılanlarla çalışır ve duman testi iki telemetriyi karşılaştırır. Burada bir parametre değişirse
+# tests/cpp/tools/satood_run.cc de değişmelidir.
 adcs.dyn.w0 = [0.0, 0.0, 0.0]

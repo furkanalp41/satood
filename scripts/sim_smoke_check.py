@@ -10,9 +10,15 @@ Kontroller:
      ADCS gücü boşta ile tam yük arasında.
   6. ADCS sensörleri (T13): telemetride gyro − (ω + bias) gürültüsü ≈ ARW/√0.1; sun_valid = 1 − tutulma;
      |B_m| 20–55 µT; takometre ≈ gerçek hız.
-  7. ADCS FSW (T14): SIM-04 — başlangıçtan 600 s içinde gerçek hata < 1°'ye yakınsar. Sürekli rejim (ilk 600 s ve
-     tutulma çıkışı sonrası 300 s hariç, güneşte): medyan < 0.6°, p99 < 4° (güneş–B geometrisiyle sınırlı,
-     ≈ δ_mag / sin θ — docs/notes/ADCS_FSW.md); koşu boyunca (tutulma dahil) gerçek ve kestirim hatası < 6°.
+  7. ADCS FSW (T14): SIM-04 — başlangıçtan 600 s içinde gerçek hata < 1°'ye yakınsar. Sürekli rejim (ilk 600 s,
+     tutulma çıkışı sonrası 300 s ve hedef değişiminden sonraki 150 s'lik dönüşler hariç, güneşte): medyan < 0.6°,
+     p99 < 4° (güneş–B geometrisiyle sınırlı, ≈ δ_mag / sin θ — docs/notes/ADCS_FSW.md); dönüşler dışında koşu
+     boyunca (tutulma dahil) gerçek ve kestirim hatası < 6°.
+  8. Sistem (T18/T19): mod zaman çizelgesi (pencereden 90 s önce IMAGING, pencere bitince güneş; SAFE yok);
+     çekim yalnız IMAGING'de, güneşte ve yönelim oturmuşken; üretilen veri = indirilen veri; SoC sağlıklı zarfta,
+     yük atma yok; batarya enerji muhasebesi; her kanal ısınma sonrası channels.yaml aralığında ve canlı.
+  9. Trick ↔ Trick'siz döngü (SIM-13, T19): aynı imajda derlenen `satood_run` (Spacecraft zamanlayıcısı) ile Trick
+     telemetrisi 50 kanalın tamamında karşılaştırılır; S_define ile Spacecraft.cpp ayrışırsa burada yakalanır.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from satood.schema_gen import CHANNEL_NAMES, LABEL_COLUMNS
 
@@ -89,7 +96,11 @@ def main() -> None:
     # Teker hızı sınırı 628.3 rad/s; motor torku adım başında kesildiği için en fazla τ_max·dt/I_w ≈ 6 rad/s aşım.
     if np.abs(wheels).max() > 628.3 + 6.5:
         errors.append(f"teker hızı sınırı aşıldı: max|Ω| = {np.abs(wheels).max():.1f} rad/s")
-    idle, full = 7.4 * 3 * 0.03 + 0.4, 7.4 * 3 * (0.03 + 1e-3 / 4e-3) + 0.4 + 3 * 0.2
+    sysd = read("system")
+    v_bus = sysd["eps.model.batt_voltage"].to_numpy()  # ADCS akımı gerçek bus gerilimiyle güce çevrilir
+    # t = 0'da ADCS, EPS başlatılmadan önce varsayılan 7.4 V ile hesaplar (başlatma sırası: ADCS -> ısıl -> EPS).
+    v_lo = min(float(v_bus.min()), 7.4)
+    idle, full = v_lo * 3 * 0.03 + 0.4, v_bus.max() * 3 * (0.03 + 1e-3 / 4e-3) + 0.4 + 3 * 0.2
     p_adcs = adcs["adcs_power"].to_numpy()
     if p_adcs.min() < idle - 1e-9 or p_adcs.max() > full + 1e-9:
         errors.append(f"ADCS gücü {p_adcs.min():.3f}–{p_adcs.max():.3f} W, sınırlar {idle:.3f}–{full:.3f} W")
@@ -106,7 +117,12 @@ def main() -> None:
     for te in exit_t:
         recovering |= (t_a >= te) & (t_a < te + 300.0)
     true_err, est_err = angle_deg(q, q_ref), angle_deg(q, q_est)
-    settled = t_a >= 600.0
+    # Hedef değişince (güneş <-> nadir, T18) ~1 dk'lık dönüş olur; sürekli rejim ölçütleri dönüşleri saymaz.
+    pointing = sysd["sig.cmd.pointing"].to_numpy()
+    slewing = np.zeros_like(t_a, dtype=bool)
+    for t_change in t_a[1:][pointing[1:] != pointing[:-1]]:
+        slewing |= (t_a >= t_change) & (t_a < t_change + 150.0)
+    settled = (t_a >= 600.0) & ~slewing
     sunlit = settled & (ecl_a == 0) & ~recovering
     p50_sun, p99_sun = np.percentile(true_err[sunlit], 50), np.percentile(true_err[sunlit], 99)
     t_conv = t_a[np.argmax(true_err < 1.0)] if (true_err < 1.0).any() else np.inf
@@ -140,6 +156,86 @@ def main() -> None:
     if abs(tach.std() / 0.5 - 1.0) > 0.05:
         errors.append(f"takometre gürültüsü std={tach.std():.3f} rad/s, beklenen 0.5")
 
+    # --- T18/T19: bağlaşık sistem ---
+    ts = sysd["sys.exec.out.time"].to_numpy()
+    mode = sysd["fsw.mode.mode"].to_numpy().astype(int)
+    pl_state = sysd["payload.model.state"].to_numpy().astype(int)
+    windows, passes, lead = [(500.0, 800.0), (6170.0, 6470.0)], [(3000.0, 3600.0), (8700.0, 9300.0)], 90.0
+    want_imaging = np.zeros_like(ts, dtype=bool)
+    in_window = np.zeros_like(ts, dtype=bool)
+    in_pass = np.zeros_like(ts, dtype=bool)
+    for w0, w1 in windows:
+        want_imaging |= (ts > w0 - lead) & (ts <= w1)
+        in_window |= (ts >= w0) & (ts < w1)
+    for w0, w1 in passes:
+        in_pass |= (ts >= w0) & (ts < w1)
+    if not np.array_equal(mode == 1, want_imaging) or (mode == 2).any():
+        errors.append("mod zaman çizelgesi beklenenden farklı (IMAGING pencereden 90 s önce..pencere sonu; SAFE yok)")
+    if int(sysd["fsw.mode.safe_entries"].iloc[-1]) != 0:
+        errors.append("nominal koşuda SAFE'e girildi")
+    if not np.array_equal(pl_state == 2, in_window):
+        errors.append("faydalı yük tam pencere boyunca çekim yapmadı (dönüş payı / yönelim izni?)")
+    tl_i = tl.set_index("sys.exec.out.time")
+    imaging_t = ts[pl_state == 2]
+    if (tl_i.loc[imaging_t, "adcs.sun_valid"] != 1).any() or (
+        tl_i.loc[imaging_t[1:], "adcs.att_err"] > math.radians(1.0)
+    ).any():
+        errors.append("çekim sırasında güneş geçersiz ya da yönelim hatası > 1°")
+    if not np.array_equal(sysd["payload.model.tx_on"].to_numpy() == 1, in_pass):
+        errors.append("verici geçişlerle örtüşmüyor")
+    gen = float(sysd["payload.model.data_generated"].iloc[-1])
+    down = float(sysd["payload.model.data_downlinked"].iloc[-1])
+    if gen != 12000.0 or down != gen or sysd["payload.model.data_dropped"].iloc[-1] != 0.0:
+        errors.append(f"veri dengesi: üretilen {gen}, indirilen {down} Mbit (beklenen 12000 / 12000)")
+    soc = sysd["eps.model.soc"].to_numpy()
+    if soc.min() < 0.75 or soc.max() > 1.0 or (sysd["eps.model.load_shed"] != 0).any():
+        errors.append(f"SoC {soc.min():.3f}..{soc.max():.3f} ya da yük atma (nominalde beklenmez)")
+    # Batarya enerji muhasebesi (EPS_MODEL): uçlara giren güç = depolanan + kayıp; OCV kırılma adımlarında <= 5e-5 W.
+    resid_e = (
+        sysd["eps.model.p_batt_terminal"] - sysd["eps.model.p_batt_loss"] - sysd["eps.model.p_batt_stored"]
+    ).abs()
+    if resid_e.iloc[1:].max() > 5e-5:
+        errors.append(f"batarya enerji muhasebesi artığı {resid_e.iloc[1:].max():.2e} W (> 5e-5)")
+    # Görüntüleme -> nadir -> panel açısı -> güç (ARCHITECTURE 4.4): açılır dizi gücü çekimde düşer.
+    dep = sysd["eps.model.panel_power[3]"].to_numpy()
+    dep_sun, dep_img = dep[(ts >= 300) & (ts <= 400)].mean(), dep[(ts >= 520) & (ts <= 790)].mean()
+    if not dep_img < 0.6 * dep_sun:
+        errors.append(f"görüntülemede açılır dizi gücü düşmedi: {dep_sun:.1f} -> {dep_img:.1f} W")
+    # Her kanal ısınma sonrası channels.yaml aralığında (5 sigma_ref gürültü payı) ve sabit değil.
+    channels = yaml.safe_load((RUN.parents[1] / "configs/channels.yaml").read_text(encoding="utf-8"))["channels"]
+    after = tl[tl["sys.exec.out.time"] >= 600.0]
+    for ch in channels:
+        lo, hi = ch["range"]
+        slack = 5.0 * float(ch.get("sigma_ref") or 0.0) + 1e-9
+        v = after[ch["name"]]
+        if v.min() < lo - slack or v.max() > hi + slack:
+            errors.append(f"{ch['name']} {v.min():.5g}..{v.max():.5g}, aralık [{lo}, {hi}]")
+        if v.nunique() == 1:
+            errors.append(f"{ch['name']} hiç değişmiyor")
+    heater_duty = float(sysd["thermal.model.heater_on"].mean())
+
+    # --- T19: Trick <-> Trick'siz zamanlayıcı (aynı imajda derlenmiş satood_run) ---
+    ref_path = RUN / "host_telemetry.csv"
+    ref_note = "referans koşu yok (make run-nominal üretir)"
+    if ref_path.exists():
+        ref = pd.read_csv(ref_path)
+        a_tr, a_ref = tl[CHANNEL_NAMES].to_numpy(), ref[CHANNEL_NAMES].to_numpy()
+        if a_tr.shape != a_ref.shape:
+            errors.append(f"referans koşu boyutu farklı: Trick {a_tr.shape}, Spacecraft {a_ref.shape}")
+        else:
+            diff = np.abs(a_tr - a_ref)
+            rel = diff / np.maximum(np.maximum(np.abs(a_tr), np.abs(a_ref)), 1e-300)
+            worst = np.unravel_index(np.argmax(diff), diff.shape)
+            if diff.max() == 0.0:
+                ref_note = "Trick = Spacecraft zamanlayıcısı: 50 kanal, her satır bit-aynı"
+            else:
+                ref_note = (
+                    f"Trick ~ Spacecraft: en büyük fark {diff.max():.2e} "
+                    f"({CHANNEL_NAMES[worst[1]]}, t={worst[0]} s), göreli {rel.max():.1e}"
+                )
+                if rel.max() > 1e-9:
+                    errors.append("S_define ile Spacecraft zamanlayıcısı ayrıştı: " + ref_note)
+
     if errors:
         print("SIM DUMAN TESTİ BAŞARISIZ:\n  - " + "\n  - ".join(errors))
         sys.exit(1)
@@ -154,7 +250,11 @@ def main() -> None:
           f"  FSW: SIM-04 <1° @ {t_conv:.0f} s; güneşte medyan {p50_sun:.2f}° p99 {p99_sun:.2f}°, "
           f"tutulmada max {true_err[settled & (ecl_a == 1)].max():.2f}°, "
           f"kestirim max {est_err[settled].max():.2f}°, max|Ω| {np.abs(wheels).max():.0f} rad/s, "
-          f"ADCS gücü {p_adcs.min():.2f}–{p_adcs.max():.2f} W")
+          f"ADCS gücü {p_adcs.min():.2f}–{p_adcs.max():.2f} W\n"
+          f"  Sistem: IMAGING {int((mode == 1).sum())} s, çekim {int((pl_state == 2).sum())} s, "
+          f"veri {gen:.0f}/{down:.0f} Mbit, SoC {soc.min():.3f}–{soc.max():.3f}, "
+          f"açılır dizi {dep_sun:.1f} → {dep_img:.1f} W (çekimde), ısıtıcı görev oranı {heater_duty:.1%}\n"
+          f"  {ref_note}")
 
 
 if __name__ == "__main__":
