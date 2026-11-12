@@ -167,7 +167,7 @@ window.SatScene = (() => {
     // Dokudan nokta yıldızlar ayıklandı (2K doku büyütülünce leke olur); keskin yıldızlar ayrıca nokta olarak çizilir: tohumlu sözde rastgele (her açılışta aynı gök), aynı bant boyunca yoğunlaşır.
     {
       const sky = new T.Mesh(new T.SphereGeometry(1900, 48, 24),
-        new T.MeshBasicMaterial({ map: load("sky.jpg", true), side: T.BackSide, depthWrite: false, color: 0xb8b8b8 }));
+        new T.MeshBasicMaterial({ map: load("sky.jpg", true), side: T.BackSide, depthWrite: false, color: 0x5c6068 }));
       sky.quaternion.setFromUnitVectors(V3(0, 1, 0), V3(0.47, -0.2, 0.86).normalize());
       sky.renderOrder = -1;
       sceneA.add(sky);
@@ -298,13 +298,20 @@ window.SatScene = (() => {
     load("radiator.jpg", true, (tex) => { mRad.map = tex; mRad.color.set(0xffffff); mRad.needsUpdate = true; });
     const mBlack = new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.3, roughness: 0.75 });
     const mTape = new T.MeshStandardMaterial({ color: 0xcbb36a, metalness: 0.95, roughness: 0.3 });
+    const mSteel = new T.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 1.0, roughness: 0.32 });
+    const mSubstrate = new T.MeshStandardMaterial({ color: 0x0b0c0f, metalness: 0.1, roughness: 0.55 }); // panel alt katmanı (siyah FR-4)
+    const mWingBack = new T.MeshStandardMaterial({ color: 0x4a3312, metalness: 0.55, roughness: 0.42 }); // kanat arkası: kapton kaplı
+    const mInside = new T.MeshStandardMaterial({ color: 0x030304, metalness: 0.0, roughness: 0.95, side: T.BackSide }); // perde içleri
+    // mercek ön elemanı: yansıma önleyici kaplamanın mor-yeşil yanardönerliği
+    const mLens = new T.MeshPhysicalMaterial({ color: 0x04050a, metalness: 0.6, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02,
+      iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessRange: [240, 460] });
     const mPatch = new T.MeshStandardMaterial({ color: 0xdcdcd6, metalness: 0.0, roughness: 0.45 });
     const mCopper = new T.MeshStandardMaterial({ color: 0xc98a4b, metalness: 1.0, roughness: 0.3 });
     const mGlass = new T.MeshPhysicalMaterial({ color: 0x070d24, metalness: 0.85, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03 });
     // çok katmanlı yalıtım (altın kapton folyo): doku her yüzün boyuna göre döşenir, aynı doku kabartma olarak da kullanılır
     const mliUsers = [];
     const mli = (w, h) => {
-      const m = new T.MeshStandardMaterial({ color: 0xffcf78, metalness: 0.8, roughness: 0.34 });
+      const m = new T.MeshStandardMaterial({ color: 0xffcf78, metalness: 0.8, roughness: 0.34, flatShading: true });
       mliUsers.push({ m, w, h });
       return m;
     };
@@ -320,7 +327,7 @@ window.SatScene = (() => {
     // güneş hücreleri: tek hücrelik kesintisiz karo, her panelde hücre sayısı kadar yinelenir (aralıklar karo kenarında)
     const cellUsers = [];
     const cellMat = (cols, rows) => {
-      const m = new T.MeshPhysicalMaterial({ color: 0x141c4a, metalness: 0.0, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 });
+      const m = new T.MeshPhysicalMaterial({ color: 0x141c4a, metalness: 0.0, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.12 });
       cellUsers.push({ m, cols, rows });
       return m;
     };
@@ -328,7 +335,7 @@ window.SatScene = (() => {
       for (const u of cellUsers) {
         const t = tex.clone();
         t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(u.cols, u.rows); t.needsUpdate = true;
-        u.m.map = t; u.m.color.set(0xffffff); u.m.needsUpdate = true;
+        u.m.map = t; u.m.color.setRGB(1.9, 2.0, 2.5); u.m.needsUpdate = true; // doku koyu lacivert; güneşte mavi okunması için çarpan
       }
     });
 
@@ -353,6 +360,43 @@ window.SatScene = (() => {
       parent.add(m);
       return m;
     };
+    // buruşuk yalıtım örtüsü: düzlemin iç köşeleri rastgele kabartılır (kenarlar yüzeye bantlı kalır), düz gölgeleme
+    // kırışıkları yüzey yüzey yansıtır. Tohum sabit: her açılışta aynı örtü. Düzlem +Z'ye bakar; rot ile yüze çevrilir.
+    let foilSeed = 7;
+    const foil = (w, h, x, y, z, rot) => {
+      const nx = Math.max(4, Math.round(w / 0.009)), ny = Math.max(4, Math.round(h / 0.009));
+      const g = new T.PlaneGeometry(w, h, nx, ny), pos = g.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        foilSeed = (foilSeed * 1664525 + 1013904223) >>> 0;
+        const i = k % (nx + 1), j = Math.floor(k / (nx + 1));
+        const edge = i === 0 || j === 0 || i === nx || j === ny;
+        const jit = 0.0022 * (foilSeed / 4294967296 - 0.5);
+        pos.setXYZ(k, pos.getX(k) + (edge ? 0 : jit), pos.getY(k) - (edge ? 0 : jit * 0.7), edge ? 0 : 0.0004 + 0.0019 * ((foilSeed >>> 8) % 1000) / 1000);
+      }
+      g.computeVertexNormals();
+      const m = shadowed(new T.Mesh(g, mli(w, h)));
+      m.position.set(x, y, z);
+      if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+      skin.add(m);
+      return m;
+    };
+    // vidalar: tek örnekli çizim (InstancedMesh); eksen = vida başının baktığı yön
+    const screws = [];
+    const screw = (x, y, z, axis, r = 0.0017) => screws.push({ x, y, z, axis, r });
+    // hafif kavisli şerit (ölçü şeridi anten): uzunluk yerel Y boyunca, uca doğru yerel Z'de sarkma
+    const tape = (len, x, y, z, dir, droop) => {
+      const g = new T.BoxGeometry(0.006, len, 0.0005, 1, 20, 1), pos = g.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const u = pos.getY(k) / len + 0.5;
+        pos.setZ(k, pos.getZ(k) + droop * u * u);
+      }
+      g.computeVertexNormals();
+      const m = shadowed(new T.Mesh(g, mTape));
+      m.scale.y = dir;
+      m.position.set(x, y + (dir * len) / 2, z);
+      skin.add(m);
+      box(skin, 0.012, 0.008, 0.005, x, y + dir * 0.002, z, mStruct); // anten kökü
+    };
     // gövde çekirdeği: yüz başına ayrı malzeme (BoxGeometry sırası: +X, −X, +Y, −Y, +Z, −Z = ısıl düğümler 0..5)
     const faceMats = [mPcb, mPcb, mPcb, mPcb, mPcb, mPcb].map((m) => m.clone());
     const thermalFace = faceMats.map(() => new T.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
@@ -366,38 +410,112 @@ window.SatScene = (() => {
       for (const sx of [-1, 1]) box(frame, 0.0085, 2 * HY, 0.0085, sx * (HX - 0.003), 0, sz * (HZ - 0.003), mStruct);
       for (const sy of [-1, 1]) box(frame, 2 * HX, 0.0085, 0.0085, 0, sy * (HY - 0.003), sz * (HZ - 0.003), mStruct);
     }
-    // +X: gövde paneli (0,048 m² hücre) + güneş sensörü
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let k = -4; k <= 4; k++) {
+      screw(sx * (HX + 0.0013), sy * (HY - 0.003), k * 0.04, sx > 0 ? "+x" : "-x");
+      screw(sx * (HX - 0.003), sy * (HY + 0.0013), k * 0.04 + 0.02 * (Math.abs(k) < 4), sy > 0 ? "+y" : "-y");
+    }
+    // +X: gövde paneli (0,048 m² hücre) + güneş sensörü; hücrelerin altında kenarı görünen siyah alt katman
+    box(skin, 0.0008, 0.2, 0.262, HX + 0.0004, 0, 0.042, mSubstrate);
     box(skin, 0.0016, 0.196, 0.246, HX + 0.0008, 0, 0.045, cellMat(4, 6));
+    for (const sy of [-1, 1]) for (const zz of [-0.084, 0.045, 0.168]) screw(HX + 0.0009, sy * 0.0992, zz, "+x", 0.0012);
     box(skin, 0.003, 0.022, 0.022, HX + 0.0015, 0.06, -0.135, mBlack);
     box(skin, 0.0034, 0.012, 0.012, HX + 0.0017, 0.06, -0.135, mGlass);
     // ±Y: gövde panelleri (0,024 m² hücre)
-    for (const s of [-1, 1]) box(skin, 0.085, 0.0016, 0.284, 0, s * (HY + 0.0008), 0.03, cellMat(2, 7));
+    for (const s of [-1, 1]) {
+      box(skin, 0.089, 0.0008, 0.3, 0, s * (HY + 0.0004), 0.028, mSubstrate);
+      box(skin, 0.085, 0.0016, 0.284, 0, s * (HY + 0.0008), 0.03, cellMat(2, 7));
+      for (const sx of [-1, 1]) screw(sx * 0.0425, s * (HY + 0.0009), -0.117, s > 0 ? "+y" : "-y", 0.0012);
+    }
     // −X: radyatör (beyaz), altında yalıtım, yıldız izleyici
     box(skin, 0.0012, 0.2, 0.2, -HX - 0.0006, 0, 0.07, mRad);
-    box(skin, 0.0014, 0.2, 0.13, -HX - 0.0007, 0, -0.105, mli(0.2, 0.13));
-    cyl(skin, 0.019, 0.05, "x", -HX - 0.025, -0.045, -0.105, mBlack, true);
-    cyl(skin, 0.017, 0.004, "x", -HX - 0.004, -0.045, -0.105, mGlass);
+    for (const sy of [-1, 1]) for (const zz of [-0.022, 0.07, 0.162]) screw(-HX - 0.0013, sy * 0.092, zz, "-x", 0.0014);
+    foil(0.13, 0.2, -HX - 0.0006, 0, -0.105, [0, -Math.PI / 2, 0]);
+    // yıldız izleyici: dışa doğru genişleyen ışık perdesi (içi mat siyah, içinde bir halka), flanş ve mercek
+    {
+      const baffle = (mat) => {
+        const m = shadowed(new T.Mesh(new T.CylinderGeometry(0.023, 0.0155, 0.052, 48, 1, true), mat));
+        m.rotation.z = Math.PI / 2;
+        m.position.set(-HX - 0.028, -0.045, -0.105);
+        skin.add(m);
+      };
+      baffle(mBlack); baffle(mInside);
+      const vane = new T.Mesh(new T.RingGeometry(0.0125, 0.0195, 48), mBlack);
+      vane.rotation.y = -Math.PI / 2;
+      vane.position.set(-HX - 0.03, -0.045, -0.105);
+      skin.add(vane);
+      box(skin, 0.003, 0.044, 0.044, -HX - 0.0025, -0.045, -0.105, mStruct);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) screw(-HX - 0.0041, -0.045 + a * 0.018, -0.105 + b * 0.018, "-x", 0.0014);
+      cyl(skin, 0.0145, 0.004, "x", -HX - 0.005, -0.045, -0.105, mLens);
+    }
+    // göbek bağlantısı (şarj/veri) ve kapağı
+    box(skin, 0.004, 0.034, 0.014, -HX - 0.003, 0.056, -0.142, mStruct);
+    box(skin, 0.0046, 0.026, 0.007, -HX - 0.003, 0.056, -0.142, mCopper);
     // +Z ucu (güneşe bakan): yalıtım, GPS anteni, güneş sensörü
-    box(skin, 0.086, 0.2, 0.0014, 0, 0, HZ + 0.0007, mli(0.086, 0.2));
+    foil(0.086, 0.2, 0, 0, HZ + 0.0006);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) screw(a * 0.0105, 0.05 + b * 0.0105, HZ + 0.0051, "+z", 0.0011);
     box(skin, 0.026, 0.026, 0.004, 0, 0.05, HZ + 0.003, mPatch);
     box(skin, 0.014, 0.014, 0.0044, 0, 0.05, HZ + 0.0032, mCopper);
     box(skin, 0.02, 0.02, 0.003, 0, -0.05, HZ + 0.0025, mBlack);
     box(skin, 0.011, 0.011, 0.0034, 0, -0.05, HZ + 0.0027, mGlass);
     // −Z ucu: kamera (boresight −Z), S-bandı yama anteni, yalıtım
-    box(skin, 0.086, 0.2, 0.0014, 0, 0, -HZ - 0.0007, mli(0.086, 0.2));
-    cyl(skin, 0.036, 0.034, "z", 0, 0.04, -HZ - 0.017, mBlack, true);
-    cyl(skin, 0.0375, 0.006, "z", 0, 0.04, -HZ - 0.003, mStruct, true);
-    cyl(skin, 0.034, 0.003, "z", 0, 0.04, -HZ - 0.007, mGlass);
+    foil(0.086, 0.2, 0, 0, -HZ - 0.0006, [Math.PI, 0, 0]);
+    // kamera: kademeli mercek gövdesi, mat iç duvar, dışbükey ön eleman (kaplamalı cam), diyafram
+    {
+      const zc = -HZ;
+      cyl(skin, 0.036, 0.034, "z", 0, 0.04, zc - 0.017, mBlack, true);
+      const wall = new T.Mesh(new T.CylinderGeometry(0.0352, 0.0352, 0.034, 48, 1, true), mInside);
+      wall.rotation.x = Math.PI / 2; wall.position.set(0, 0.04, zc - 0.017); skin.add(wall);
+      cyl(skin, 0.0385, 0.006, "z", 0, 0.04, zc - 0.003, mStruct);      // flanş
+      cyl(skin, 0.0372, 0.009, "z", 0, 0.04, zc - 0.016, mStruct, true); // odak halkası
+      cyl(skin, 0.0378, 0.003, "z", 0, 0.04, zc - 0.0335, mStruct, true); // ön dudak
+      for (let k = 0; k < 6; k++) screw(0.0362 * Math.cos(k * Math.PI / 3), 0.04 + 0.0362 * Math.sin(k * Math.PI / 3), zc - 0.0062, "-z", 0.0013);
+      const ring = new T.Mesh(new T.RingGeometry(0.027, 0.0352, 48), mBlack); // ön elemanın tutucu halkası
+      ring.rotation.x = Math.PI; ring.position.set(0, 0.04, zc - 0.0225); skin.add(ring);
+      const R = 0.062, cap = Math.asin(0.0275 / R);
+      const front = new T.Mesh(new T.SphereGeometry(R, 48, 12, 0, 2 * Math.PI, 0, cap), mLens);
+      front.rotation.x = -Math.PI / 2; // küre kutbu (+Y) dışarıya, −Z'ye
+      front.position.set(0, 0.04, zc - 0.0265 + R);
+      skin.add(front);
+    }
     box(skin, 0.036, 0.036, 0.004, 0, -0.06, -HZ - 0.003, mPatch);
     box(skin, 0.02, 0.02, 0.0044, 0, -0.06, -HZ - 0.0032, mCopper);
     // UHF şerit antenler (−Z ucunda, ±Y'ye açılır)
-    box(skin, 0.006, 0.17, 0.0006, 0.034, HY + 0.085, -HZ + 0.006, mTape);
-    box(skin, 0.006, 0.17, 0.0006, -0.034, -HY - 0.085, -HZ + 0.006, mTape);
+    tape(0.17, 0.034, HY, -HZ + 0.006, 1, -0.012);
+    tape(0.17, -0.034, -HY, -HZ + 0.006, -1, -0.012);
     // açılır kanatlar: +Z ucunda menteşeli, hücreler +Z'ye bakar (toplam 0,036 m² hücre)
+    // Kanat: kapton kaplı alt katman, üstünde hücre levhası ve kenar bandı; iki menteşe (gövde ve kanat kulağı + pim) ve
+    // gövdeden kanada giden kablo demeti.
     const wingCells = cellMat(2, 5);
     for (const s of [-1, 1]) {
-      box(skin, 0.098, 0.224, 0.003, 0, s * (HY + 0.008 + 0.112), HZ - 0.0015, [mBlack, mBlack, mBlack, mBlack, wingCells, mBlack]);
-      for (const sx of [-1, 1]) cyl(skin, 0.004, 0.02, "x", sx * 0.03, s * (HY + 0.004), HZ - 0.0015, mStruct);
+      const yc = s * (HY + 0.008 + 0.112), zt = HZ;
+      box(skin, 0.098, 0.224, 0.0024, 0, yc, zt - 0.0018, mWingBack);
+      box(skin, 0.092, 0.214, 0.0007, 0, yc, zt - 0.0003, [mSubstrate, mSubstrate, mSubstrate, mSubstrate, wingCells, mSubstrate]);
+      for (const sx of [-1, 1]) box(skin, 0.0016, 0.224, 0.0028, sx * 0.0492, yc, zt - 0.0018, mTape);
+      for (const sx of [-1, 1]) for (const yy of [-0.1, 0, 0.1]) screw(sx * 0.0472, yc + yy, zt + 0.0001, "+z", 0.0011);
+      for (const sx of [-1, 1]) {
+        cyl(skin, 0.0032, 0.022, "x", sx * 0.03, s * (HY + 0.004), zt - 0.0018, mSteel);          // pim
+        box(skin, 0.014, 0.007, 0.0045, sx * 0.03, s * (HY - 0.0005), zt - 0.0012, mStruct);      // gövde kulağı
+        box(skin, 0.014, 0.008, 0.0036, sx * 0.03, s * (HY + 0.0105), zt - 0.0018, mStruct);      // kanat kulağı
+        screw(sx * 0.03, s * (HY - 0.0015), zt + 0.0011, "+z", 0.0012);
+        screw(sx * 0.03, s * (HY + 0.0115), zt + 0.0001, "+z", 0.0012);
+      }
+      const curve = new T.CatmullRomCurve3([V3(0.004, s * (HY - 0.012), zt + 0.0015), V3(0.004, s * (HY + 0.002), zt + 0.0055),
+        V3(0.004, s * (HY + 0.014), zt + 0.0022), V3(0.004, s * (HY + 0.022), zt + 0.0008)]);
+      skin.add(shadowed(new T.Mesh(new T.TubeGeometry(curve, 16, 0.0011, 8), mBlack)));
+    }
+    // vidalar: hepsi tek örnekli çizimle
+    {
+      const inst = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 0.0009, 12), mSteel, screws.length);
+      const o = new T.Object3D();
+      screws.forEach((q, k) => {
+        o.position.set(q.x, q.y, q.z);
+        o.rotation.set(q.axis[1] === "z" ? Math.PI / 2 : 0, 0, q.axis[1] === "x" ? Math.PI / 2 : 0);
+        o.scale.set(q.r, 1, q.r);
+        o.updateMatrix();
+        inst.setMatrixAt(k, o.matrix);
+      });
+      inst.castShadow = false; inst.receiveShadow = true;
+      skin.add(inst);
     }
     // iç düğümler (ısıl görünümde): batarya, OBC, faydalı yük optiği, üç reaksiyon tekeri
     const nodeMat = () => new T.MeshBasicMaterial({ toneMapped: false });
