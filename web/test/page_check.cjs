@@ -4,7 +4,8 @@
 // arıza formu ve senaryo bağlantısı uyduyu SAFE'e sokuyor; grafik üzerinde ipucu açılıyor; telemetri tablosu doluyor;
 // üç boyutlu sahne (WebGL varsa) üç görünümde, ısıl görünümde ve yön oklarıyla hatasız çiziliyor ve boş değil;
 // WebGL yoksa sahne yerine açıklama görünüyor ve sayfanın geri kalanı çalışıyor.
-// WebGL için Chrome bayrakları makineye göre değişir: CHROME_ARGS="--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist"
+// WebGL için Chrome bayrakları makineye göre değişir: CHROME_ARGS="--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist
+// --disable-accelerated-video-decode" (sonuncusu kapak videosu için: donanım video çözme başsız kipte bağlamı düşürebiliyor)
 // (varsayılan --disable-gpu ile WebGL'siz yol denenir).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const url = process.argv[2] || "http://127.0.0.1:8791/index.html";

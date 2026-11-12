@@ -42,14 +42,14 @@ window.SatScene = (() => {
   // Gündüz: Blue Marble + bulut; gece: şehir ışıkları; okyanusta güneş parlaması; ufka doğru atmosfer pusu.
   // Doku çözünürlüğü yakından yetmediği için (10 km/piksel) bulut kenarlarına ve yüzeye gürültü ayrıntısı eklenir.
   const EARTH_FRAG = `
-    uniform sampler2D dayMap, nightMap, maskMap; uniform vec3 sunDir; uniform float cloudShift, sunGain;
+    uniform sampler2D dayMap, nightMap, maskMap, cloudMap; uniform vec3 sunDir; uniform float cloudShift, sunGain;
     varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vObj;
     ${NOISE}
     void main(){
       vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
       float ndl = dot(N, sunDir), d = max(ndl, 0.0);
       float water = texture2D(maskMap, vUv).g;
-      float c0 = texture2D(maskMap, vUv + vec2(cloudShift, 0.0)).r;
+      float c0 = texture2D(cloudMap, vUv + vec2(cloudShift, 0.0)).r;
       float cloud = smoothstep(0.16, 0.8, c0 * (0.66 + 0.6 * fbm(vObj * 260.0 + 7.0) + 0.5 * (fbm(vObj * 1500.0 + 3.0) - 0.45)));
       vec3 alb = texture2D(dayMap, vUv).rgb * (1.0 + 0.3 * fbm(vObj * 700.0) + 0.25 * (fbm(vObj * 3200.0) - 0.45));
       // hava ışığı: atmosferin saçtığı mavi, okyanusu tam tepeden bakarken de siyah bırakmaz
@@ -142,10 +142,11 @@ window.SatScene = (() => {
     const camA = new T.PerspectiveCamera(38, 1, 0.02, 4000);
     const sunDir = V3(1, 0, 0);
 
-    const dayMap = load("earth_day.jpg", true), nightMap = load("earth_night.jpg", true), maskMap = load("earth_masks.jpg", false);
-    for (const t of [dayMap, nightMap, maskMap]) t.wrapS = T.RepeatWrapping;
+    const dayMap = load("earth_day.jpg", true), nightMap = load("earth_night.jpg", true), maskMap = load("earth_masks.jpg", false),
+          cloudMap = load("earth_clouds.jpg", false);
+    for (const t of [dayMap, nightMap, maskMap, cloudMap]) t.wrapS = T.RepeatWrapping;
     const earthMat = new T.ShaderMaterial({
-      uniforms: { dayMap: { value: dayMap }, nightMap: { value: nightMap }, maskMap: { value: maskMap }, sunDir: { value: sunDir },
+      uniforms: { dayMap: { value: dayMap }, nightMap: { value: nightMap }, maskMap: { value: maskMap }, cloudMap: { value: cloudMap }, sunDir: { value: sunDir },
                   cloudShift: { value: 0 }, sunGain: { value: 2.3 } },
       vertexShader: EARTH_VERT, fragmentShader: EARTH_FRAG,
     });
@@ -162,7 +163,15 @@ window.SatScene = (() => {
     }));
     sceneA.add(atmo);
 
-    // yıldızlar: tohumlu sözde rastgele (her açılışta aynı gök), bir büyük çember boyunca yoğunlaşan Samanyolu bandı
+    // gök küresi: Samanyolu panoraması (bandı kürenin ekvatorunda); kürenin kutbu gökada kutbuna çevrilir.
+    // Dokudan nokta yıldızlar ayıklandı (2K doku büyütülünce leke olur); keskin yıldızlar ayrıca nokta olarak çizilir: tohumlu sözde rastgele (her açılışta aynı gök), aynı bant boyunca yoğunlaşır.
+    {
+      const sky = new T.Mesh(new T.SphereGeometry(1900, 48, 24),
+        new T.MeshBasicMaterial({ map: load("sky.jpg", true), side: T.BackSide, depthWrite: false, color: 0xb8b8b8 }));
+      sky.quaternion.setFromUnitVectors(V3(0, 1, 0), V3(0.47, -0.2, 0.86).normalize());
+      sky.renderOrder = -1;
+      sceneA.add(sky);
+    }
     {
       let seed = 20261112;
       const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -281,8 +290,12 @@ window.SatScene = (() => {
 
     // ---- malzemeler
     const mStruct = new T.MeshStandardMaterial({ color: 0x33373e, metalness: 0.85, roughness: 0.45 });
+    load("anodized.jpg", true, (tex) => { // fırçalanmış siyah eloksal: doku koyu, renk çarpanı eski tonu korur
+      tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping; mStruct.map = tex; mStruct.color.setRGB(1.5, 1.6, 1.8); mStruct.needsUpdate = true;
+    });
     const mPcb = new T.MeshStandardMaterial({ color: 0x0f1310, metalness: 0.25, roughness: 0.6 });
     const mRad = new T.MeshStandardMaterial({ color: 0xe9ebee, metalness: 0.0, roughness: 0.5 });
+    load("radiator.jpg", true, (tex) => { mRad.map = tex; mRad.color.set(0xffffff); mRad.needsUpdate = true; });
     const mBlack = new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.3, roughness: 0.75 });
     const mTape = new T.MeshStandardMaterial({ color: 0xcbb36a, metalness: 0.95, roughness: 0.3 });
     const mPatch = new T.MeshStandardMaterial({ color: 0xdcdcd6, metalness: 0.0, roughness: 0.45 });
@@ -295,55 +308,29 @@ window.SatScene = (() => {
       mliUsers.push({ m, w, h });
       return m;
     };
-    load("mli_foil.jpg", true, (tex) => {
+    load("mli_gold.jpg", true, (tex) => {
       for (const u of mliUsers) {
         const a = tex.clone(), b = tex.clone();
-        for (const t of [a, b]) { t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.repeat.set(u.w / 0.11, u.h / 0.11); t.needsUpdate = true; }
+        for (const t of [a, b]) { t.wrapS = t.wrapT = T.MirroredRepeatWrapping; t.repeat.set(u.w / 0.15, u.h / 0.15); t.needsUpdate = true; }
         b.colorSpace = T.NoColorSpace;
         u.m.map = a; u.m.bumpMap = b; u.m.bumpScale = 1.4; u.m.color.set(0xffffff);
         u.m.needsUpdate = true;
       }
     });
-    // güneş hücreleri: köşeleri kesik üç eklemli hücreler, ince parmak çizgileri, baralar, hücre arası bağlantılar
-    const cellTexture = (cols, rows, aspect) => {
-      const W = 512, Hh = Math.round(512 * aspect);
-      const c = document.createElement("canvas");
-      c.width = W; c.height = Hh;
-      const g = c.getContext("2d");
-      g.fillStyle = "#07080b";
-      g.fillRect(0, 0, W, Hh);
-      const mx = W * 0.05, my = Hh * 0.04, gap = 5;
-      const cw = (W - 2 * mx - gap * (cols - 1)) / cols, chh = (Hh - 2 * my - gap * (rows - 1)) / rows;
-      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-        const x = mx + i * (cw + gap), y = my + j * (chh + gap), k = Math.min(cw, chh) * 0.13;
-        g.beginPath();
-        g.moveTo(x + k, y); g.lineTo(x + cw - k, y); g.lineTo(x + cw, y + k); g.lineTo(x + cw, y + chh - k);
-        g.lineTo(x + cw - k, y + chh); g.lineTo(x + k, y + chh); g.lineTo(x, y + chh - k); g.lineTo(x, y + k);
-        g.closePath();
-        const grad = g.createLinearGradient(x, y, x + cw, y + chh);
-        grad.addColorStop(0, "#16256a"); grad.addColorStop(0.5, "#24399a"); grad.addColorStop(1, "#141f5c");
-        g.fillStyle = grad;
-        g.fill();
-        g.save();
-        g.clip();
-        g.strokeStyle = "rgba(160,178,230,0.13)";
-        g.lineWidth = 1;
-        for (let yy = y + 3; yy < y + chh; yy += 4) { g.beginPath(); g.moveTo(x, yy); g.lineTo(x + cw, yy); g.stroke(); }
-        g.fillStyle = "rgba(205,210,222,0.6)";
-        g.fillRect(x + cw * 0.3 - 1, y, 2, chh);
-        g.fillRect(x + cw * 0.7 - 1, y, 2, chh);
-        g.restore();
-        g.strokeStyle = "rgba(120,140,200,0.35)";
-        g.stroke();
-        if (j < rows - 1) { g.fillStyle = "rgba(190,195,205,0.7)"; g.fillRect(x + cw * 0.3 - 3, y + chh, 6, gap); g.fillRect(x + cw * 0.7 - 3, y + chh, 6, gap); }
-      }
-      const tex = new T.CanvasTexture(c);
-      tex.colorSpace = T.SRGBColorSpace;
-      tex.anisotropy = maxAniso;
-      return tex;
+    // güneş hücreleri: tek hücrelik kesintisiz karo, her panelde hücre sayısı kadar yinelenir (aralıklar karo kenarında)
+    const cellUsers = [];
+    const cellMat = (cols, rows) => {
+      const m = new T.MeshPhysicalMaterial({ color: 0x141c4a, metalness: 0.0, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 });
+      cellUsers.push({ m, cols, rows });
+      return m;
     };
-    const cellMat = (cols, rows, aspect) => new T.MeshPhysicalMaterial({ map: cellTexture(cols, rows, aspect), metalness: 0.0, roughness: 0.32,
-      clearcoat: 1, clearcoatRoughness: 0.06 });
+    load("solar_cell.jpg", true, (tex) => {
+      for (const u of cellUsers) {
+        const t = tex.clone();
+        t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(u.cols, u.rows); t.needsUpdate = true;
+        u.m.map = t; u.m.color.set(0xffffff); u.m.needsUpdate = true;
+      }
+    });
 
     // ---- geometri
     const sat = new T.Group();
@@ -380,11 +367,11 @@ window.SatScene = (() => {
       for (const sy of [-1, 1]) box(frame, 2 * HX, 0.0085, 0.0085, 0, sy * (HY - 0.003), sz * (HZ - 0.003), mStruct);
     }
     // +X: gövde paneli (0,048 m² hücre) + güneş sensörü
-    box(skin, 0.0016, 0.196, 0.246, HX + 0.0008, 0, 0.045, cellMat(4, 6, 0.246 / 0.196));
+    box(skin, 0.0016, 0.196, 0.246, HX + 0.0008, 0, 0.045, cellMat(4, 6));
     box(skin, 0.003, 0.022, 0.022, HX + 0.0015, 0.06, -0.135, mBlack);
     box(skin, 0.0034, 0.012, 0.012, HX + 0.0017, 0.06, -0.135, mGlass);
     // ±Y: gövde panelleri (0,024 m² hücre)
-    for (const s of [-1, 1]) box(skin, 0.085, 0.0016, 0.284, 0, s * (HY + 0.0008), 0.03, cellMat(2, 7, 0.284 / 0.085));
+    for (const s of [-1, 1]) box(skin, 0.085, 0.0016, 0.284, 0, s * (HY + 0.0008), 0.03, cellMat(2, 7));
     // −X: radyatör (beyaz), altında yalıtım, yıldız izleyici
     box(skin, 0.0012, 0.2, 0.2, -HX - 0.0006, 0, 0.07, mRad);
     box(skin, 0.0014, 0.2, 0.13, -HX - 0.0007, 0, -0.105, mli(0.2, 0.13));
@@ -407,7 +394,7 @@ window.SatScene = (() => {
     box(skin, 0.006, 0.17, 0.0006, 0.034, HY + 0.085, -HZ + 0.006, mTape);
     box(skin, 0.006, 0.17, 0.0006, -0.034, -HY - 0.085, -HZ + 0.006, mTape);
     // açılır kanatlar: +Z ucunda menteşeli, hücreler +Z'ye bakar (toplam 0,036 m² hücre)
-    const wingCells = cellMat(2, 5, 0.224 / 0.098);
+    const wingCells = cellMat(2, 5);
     for (const s of [-1, 1]) {
       box(skin, 0.098, 0.224, 0.003, 0, s * (HY + 0.008 + 0.112), HZ - 0.0015, [mBlack, mBlack, mBlack, mBlack, wingCells, mBlack]);
       for (const sx of [-1, 1]) cyl(skin, 0.004, 0.02, "x", sx * 0.03, s * (HY + 0.004), HZ - 0.0015, mStruct);
