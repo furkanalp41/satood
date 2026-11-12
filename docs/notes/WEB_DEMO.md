@@ -41,14 +41,66 @@ hesaplanma sırasını belirlemez (GCC sağdan sola, Clang soldan sağa). Aynı 
 
 - **Durum şeridi:** görev zamanı, uçuş yazılımı modu, ışık/tutulma, batarya (gerçek ve tahmin), bus, batarya
   sıcaklığı, gerçek yönelim hatası, faydalı yük.
-- **Yönelim görünümü:** uydu yörünge çerçevesinde (Dünya aşağıda, hız sağa), güneş yönü ve kamera ekseni; yanında
-  yörünge halkası ve tutulma yayı. Altında görev zaman çizelgesi (mod, çekim, verici, ısıtıcı, tutulma, arıza).
+- **Üç boyutlu sahne:** aşağıdaki bölüm. Altında görev zaman çizelgesi (mod, çekim, verici, ısıtıcı, tutulma, arıza).
 - **Grafikler:** Yönelim, Güç, Isıl, Faydalı yük sekmeleri; ortak zaman imleci, tutulma ve arıza bantları. Her
   grafikte tek ölçü birimi var; gerçek ve ölçülen değerler yan yana (sensör arızası ikisini ayırır).
 - **Arıza enjeksiyonu:** 6 sensör ve 6 bileşen senaryosu; şiddet ayarlanabilir. Adres sonuna `#tbatt` gibi bir ad
-  yazılınca sayfa o arızayla açılır.
+  yazılınca sayfa o arızayla açılır. Sayfa T+08:30'da açılır (uydu gündüz yüzünde, ilk çekim sürüyor); senaryo
+  arızası bu anda, yani güneşteyken girer ve 7 dakika izlenir. Böylece `#gyro` ve `#sun` açıklamalarındaki
+  davranışı gösterir (ilk sürümde arıza tutulmanın içine düşüyordu).
 - **Telemetri çerçevesi:** 50 kanalın anlık değerleri, birimleri ve nominal aralıkları (aralık dışı değer işaretlenir).
 - Denetimler: hız (1×–1200×), yerel düğüm saati (β açısı; 06:00'da tutulma yok), tohum.
+
+### Üç boyutlu sahne (`web/scene3d.js`, three.js r160)
+
+Sahne hiçbir şeyi kendisi hesaplamaz; her karede simülatörün son iki satırı arasında ara değer alır (konum doğrusal,
+kuaterniyon küresel) ve çizer.
+
+| Sahnede | Kaynağı |
+|---|---|
+| Uydunun konumu ve yörüngesi | `r_eci`, `v_eci` (ortam modeli) |
+| Uydunun yönelimi | `q_b_i` (ADCS dinamiği, gerçek durum) |
+| Güneş'in yönü, uydunun aydınlanması ve gölgesi, tutulma | `sun_eci`, `eclipse` |
+| Dünya'nın dönüşü | görev zamanı × yer dönme hızı (başlangıç boylamı keyfî) |
+| Isıl görünümdeki renkler | on ısıl düğümün gerçek sıcaklığı (`temp_true`), sabit ölçek −30…+50 °C |
+| Tekerlerin dönüşü (ısıl görünüm) | `adcs.rw*_speed` (görsel hız ölçeklenir) |
+| Görüntüleme konisi ve yer izi | `pl.state` = çekim; yön gövde −Z (kamera ekseni) |
+| Verici halkaları | `com.tx_on` |
+
+Uydu modeli modellerdeki sayılarla kuruldu: gövde 0,100 × 0,226 × 0,366 m (ısıl modelin yüz alanları), hücre alanları
++X'te 0,048, ±Y'de 0,024, iki kanatta toplam 0,036 m² (EPS panel alanları ve normalleri), kamera −Z, güneşe çevrilen
+eksen +Z (ADCS FSW). **Simüle edilmeyen, yalnız görsel olanlar:** Dünya'nın bulut ve yüzey dokusu, antenlerin,
+yıldız izleyicinin ve sensörlerin gövdedeki yeri, iç düğümlerin kutu biçimleri, koninin açısı ve halkaların biçimi.
+Yer istasyonu geçişleri simülatörde zaman çizelgesidir; belirli bir yer konumu olmadığı için sahnede istasyon yok.
+
+Görünümler: **Uydu** (takip kamerası yörünge çerçevesinde; sürükle, ok tuşları, +/−, iki parmak, Ctrl+tekerlek),
+**Yörünge** (Dünya'nın tamamı, yörünge çizgisi, gün-gece çizgisi), **Kamera** (gövde −Z ekseni boyunca geniş açı).
+**Isıl görünüm** dış yüzleri saydamlaştırır ve batarya, OBC, faydalı yük, teker grubunu gerçek sıcaklıklarıyla
+boyar; **yön okları** Güneş, nadir, hız ve gövde eksenlerini etiketleriyle gösterir. Azaltılmış hareket tercihi
+açıksa kamera kendiliğinden dönmez. Uydu 0,37 m, Dünya 6371 km olduğu için iki ayrı sahne aynı bakış yönüyle art arda
+çizilir (tek sahnede kayan nokta duyarlığı yetmez).
+
+WebGL yoksa (ya da grafik bağlamı kaybolursa) sahnenin yerinde kısa bir açıklama görünür; simülasyon, grafikler ve
+arıza enjeksiyonu çalışmaya devam eder.
+
+Dokular (`web/assets/`, toplam 2,2 MB):
+
+| Dosya | Kaynak |
+|---|---|
+| `earth_day.jpg`, `earth_night.jpg` | NASA Blue Marble ve Black Marble (kamu malı); `three-globe` paketindeki kopyalar |
+| `earth_masks.jpg` | R: bulut (three.js örnek dokusu), G: su maskesi, B: yükseklik (NASA kaynaklı; `three-globe`) |
+| `mli_foil.jpg` | üretken yapay zekâ ile üretildi (Higgsfield, GPT Image 2.6); gerçek bir uydunun fotoğrafı değil |
+
+Açık nokta: bulut dokusunun (three.js örnekleri) asıl kaynağı ve lisansı net değil. Depo özel kaldıkça sorun değil;
+**herkese açık yayından önce NASA kaynaklı bir bulut haritasıyla değiştirilmeli** (bu makineden NASA sunucularına
+erişilemedi).
+
+### Doğrulama
+
+- `tests/cpp/test_web_api.cc` (CI, Emscripten'siz): C arayüzü yerel derlenir; sayfanın kullandığı kanal ve alan
+  adları, sahne girdilerinin fizikselliği, iki yörüngelik duman ölçütleri, tanıtım arızaları.
+- `web/test/page_check.cjs` (yerel, başsız Chrome): WebGL'siz, WebGL'li ve tek dosyalık sayfada; üç görünüm, ısıl
+  görünüm, yön okları, sürükleme, telefon genişliği, konsol hatası yok.
 
 ### Tanıtım enjektörü ≠ veri kümesi enjektörü
 
@@ -76,10 +128,12 @@ Sayfayla oynarken görülen, arıza modeli için önemli üç davranış:
 `web/` klasörü statik bir sitedir (GitHub Pages, Vercel, herhangi bir dosya sunucusu). Depo şu an özel (ADR-007);
 **herkese açık yayımlama bildiri gönderimiyle birlikte ekip kararıdır**. O zamana kadar sayfa yerelde (`make
 web-serve`) ya da özel bir bağlantıyla paylaşılır. `web/make_page.py`, stil ve betiği gömülü tek dosyalık bir sayfa
-üretir (`dist/page.html`); çekirdek dosyaları yanında yayımlanır.
+üretir (`dist/page.html`); çekirdek dosyaları yanında, dokular `assets/` altında yayımlanır, three.js cdnjs'ten yüklenir.
 
 ## Sınırlamalar
 - Koşu parametrelerinden yalnız tohum, yerel düğüm saati ve başlangıç şarjı ayarlanabiliyor.
 - Geçmiş son 6 saatle sınırlı (saniyede bir satır).
 - Isıl başlangıç koşulları Trick'teki gibi 20 °C: ilk yörüngeler soğuma geçişidir (INTEGRATION.md).
 - Tarayıcı WebAssembly'yi engelliyorsa sayfa JavaScript derlemesine geçer (daha yavaş, aynı sonuç).
+- Dünya dokusu 10 km/piksel: yakından bakınca (Uydu ve Kamera görünümleri) yüzey bulanıktır; ayrıntı gürültüyle
+  tamamlanır, gerçek coğrafya değildir.

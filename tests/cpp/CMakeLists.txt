@@ -20,8 +20,13 @@ add_library(satood_models STATIC ${MODEL_SOURCES})
 target_include_directories(satood_models PUBLIC ${MODELS})
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_*.cc)
+# The browser build's C interface, compiled natively so that CI (which has no Emscripten) still builds and
+# exercises it (test_web_api.cc).
+add_library(satood_web STATIC ${CMAKE_CURRENT_SOURCE_DIR}/../../web/src/satood_wasm.cc)
+target_link_libraries(satood_web PUBLIC satood_models)
+
 add_executable(model_tests ${TEST_SOURCES})
-target_link_libraries(model_tests PRIVATE satood_models GTest::gtest_main)
+target_link_libraries(model_tests PRIVATE satood_models satood_web GTest::gtest_main)
 
 # Trick-free reference run of the whole spacecraft (compared with the Trick log by sim_smoke_check.py).
 add_executable(satood_run ${CMAKE_CURRENT_SOURCE_DIR}/tools/satood_run.cc)
