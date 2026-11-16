@@ -227,7 +227,21 @@ aralığı −20…+60 °C (bileşen veri sayfaları, T19'da somut kaynak eklene
 altına inmemeli (o yüzden `th.t_batt` alt sınırı 0 °C kaldı ve ısıtıcı onu 5 °C'de tutuyor). −10 °C, tipik alt sınıra
 10 K pay bırakan ihtiyatlı bir seçim ve dengede ~10 K pay veriyor. Yeniden ayar (iç düğümleri +Z'ye daha güçlü bağlamak)
 yerine bu yol seçildi: model değişmiyor, yalnız kanal aralığının fiziksel anlamı düzeltiliyor. Aralıklar
-`channels.lock`'ta değil (sıra değişmedi), `make codegen` çalıştırıldı. Gerçek EPS ısısıyla (T19) yeniden bakılacak.
+`channels.lock`'ta değil (sıra değişmedi), `make codegen` çalıştırıldı. Gerçek EPS ısısıyla bakıldı: aşağıdaki tablo (T1A).
+
+**Bağlaşık sistemde denge (T1A, 2026-11-16).** Yukarıdaki tablo ısıl modeli **tek başına**, sabit iç ısıyla
+(OBC 2 W) koşturur. Bağlaşık `Spacecraft`'ta (T19) iç ısıyı EPS verir: OBC 1 W + MPPT kaybı (yalnız güneşte) +
+ortalama iletişim, ısıtıcı EPS üzerinden. β = −17,4° (LTAN 10:30), 22 yörünge, son 2 yörünge; telemetriden 60 s
+hareketli ortalama (sensör gürültüsü 0,1–0,2 K); `notebooks/T1A_nominal_sanity.ipynb` §6, `satood.vv.thermal_table`:
+
+| β | +X | −X | ±Y | +Z | −Z | batarya | OBC | faydalı yük | RW | ısıtıcı görev oranı |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 17,4° (bağlaşık) | −11,7 … −0,5 | −7,7 … 4,5 | −11,2 … 4,6 | −10,9 … 15,0 | −8,4 … 1,4 | 5,0 … 9,9 | −1,0 … 4,2 | −4,1 … −0,2 | 0,0 … 3,7 | %73 |
+| 17,4° (tek başına, yukarıda) | −12,2 … 3,1 | −7,4 … 5,7 | −11,1 … 6,2 | −11,0 … 16,1 | −8,2 … 3,1 | 5,0 … 10,0 | 0,4 … 6,4 | −3,6 … 0,9 | 0,6 … 4,7 | %61 |
+
+Bağlaşık sistem iç düğümlerde ~1–2 K soğuk, ısıtıcı daha çok çalışıyor (ortalama ~2,2 W); fark beklenen yönde: OBC
+düğümüne giden ısı ortalamada 2 W'tan az. Kanal alt sınırlarına pay hâlâ ≥ 5 K (OBC −10 °C'ye 9 K, RW 10 K, faydalı
+yük 6 K, batarya 5 K). Kampanya başlangıç durumu (T22) bu bağlaşık dengeden alınmalı, tek başına tablodan değil.
 
 ## 5. Varsayımlar ve sınırlamalar (bildiride belirtilecek)
 - Toplanmış kapasite: yüz içi sıcaklık gradyanı yok. İç ışınım doğrusallaştırılmış (T_ref = 293 K).
