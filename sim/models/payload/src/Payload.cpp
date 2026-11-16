@@ -56,13 +56,15 @@ double Payload::time_to_next_window(double t, int count, const double* start) {
     return best;
 }
 
-void Payload::init(const ThermalState& thermal) {
+void Payload::init(const ThermalState& thermal, PowerDemand& demand) {
     rng.seed(seed, satood::Stream::Payload);
     detector_temp = thermal.temp[TH_PAYLOAD];
     buffer = data_generated = data_downlinked = data_dropped = 0.0;
     state = PL_STANDBY;
     tx_on = 0;
     latchup_power = 0.0;
+    demand.power[LOAD_PAYLOAD] = standby_power;
+    demand.power[LOAD_COMMS] = 0.0;
 }
 
 void Payload::step(double dt, double t, const ModeCommand& cmd, const PowerState& power,

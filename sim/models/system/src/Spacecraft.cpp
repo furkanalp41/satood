@@ -20,8 +20,8 @@ void Spacecraft::init() {
     adcs_dyn.init(env, power, att, demand);               // P3
     adcs_sensors.init();                                  // P3
     thermal.init(cmd, faults, demand, thermal_state);     // P4: thermostat decision at t = 0
-    eps.init(env, att, thermal_state, demand, power);     // P5: operating point at t = 0
-    payload.init(thermal_state);                          // P6
+    payload.init(thermal_state, demand);                  // P5: standby demand at t = 0
+    eps.init(env, att, thermal_state, demand, power);     // P6: operating point at t = 0
     telemetry.clear();                                    // P7
     // Jobs scheduled at t = 0: everything except the propagate jobs, which start at t = dt.
     scheduled_jobs(false);
