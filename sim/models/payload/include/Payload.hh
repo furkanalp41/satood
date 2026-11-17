@@ -55,7 +55,9 @@ public:
     Payload();
 
     // ("initialization"): detector at the payload node temperature, empty buffer.
-    void init(const ThermalState& thermal);
+    // Initial state (standby, empty buffer) and its t = 0 power demand, which EPS uses for its t = 0 operating
+    // point (S_define: payload init P5 before EPS init P6).
+    void init(const ThermalState& thermal, PowerDemand& demand);
 
     // (dt, "scheduled") at P70 from t = 0, after FSW: decide state and transmitter for [t, t + dt] from the
     // schedule at t and the FSW command; write demand (LOAD_PAYLOAD, LOAD_COMMS), the request to FSW and the
