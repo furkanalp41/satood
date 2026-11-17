@@ -20,7 +20,7 @@ struct Rig {
     MeasurementFrame meas;
     double t = 0.0;
 
-    Rig() { pl.init(thermal); }
+    Rig() { pl.init(thermal, demand); }
     void step(double dt = 1.0) {
         pl.step(dt, t, cmd, power, thermal, faults, demand, request, meas);
         t += dt;
@@ -31,6 +31,19 @@ struct Rig {
 };
 
 }  // namespace
+
+TEST(Payload, InitWritesTheStandbyDemandForTheEpsInitialOperatingPoint) {
+    // EPS computes its t = 0 operating point from PowerDemand at initialization, before the first P70 step.
+    Payload pl;
+    ThermalState thermal;
+    PowerDemand demand;
+    demand.power[LOAD_PAYLOAD] = -1.0;
+    demand.power[LOAD_COMMS] = -1.0;
+    pl.init(thermal, demand);
+    EXPECT_EQ(pl.state, PL_STANDBY);
+    EXPECT_EQ(demand.power[LOAD_PAYLOAD], pl.standby_power);
+    EXPECT_EQ(demand.power[LOAD_COMMS], 0.0);  // transmitter off at t = 0
+}
 
 TEST(Payload, WindowsAreHalfOpen) {
     const double start[2] = {10.0, 50.0}, end[2] = {20.0, 60.0};

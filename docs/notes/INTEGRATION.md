@@ -23,8 +23,9 @@ ADCS kontrol → faydalı yük → telemetri. 50 kanalın hepsi gerçek model ç
 | P80 | `tlm.bus.pack` | 1 Hz | telemetri çerçevesi → DRAscii |
 
 **Başlatma sırası** açıkça fazlanmıştır (P1…P7): mod yöneticisi (t = 0 komutu, ısıtıcı eşikleri) → çevre → ADCS →
-ısıl (t = 0 termostat kararı) → EPS (t = 0 çalışma noktası; ısıl durumu ve ısıtıcı talebini okur) → faydalı yük →
-telemetri. ADCS, EPS başlatılmadan önce varsayılan 7,4 V bus ile ilk güç talebini hesaplar; ilk EPS adımında
+ısıl (t = 0 termostat kararı) → faydalı yük (P5: t = 0 bekleme gücü talebi) → EPS (P6: t = 0 çalışma noktası; ısıl
+durumu, ısıtıcı ve faydalı yük talebini okur) → telemetri. (T1A: faydalı yük eskiden EPS'ten sonra başlatılıyordu ve
+t = 0 satırında `pl.state` = STANDBY iken `eps.payload_current` = 0 çıkıyordu.) ADCS, EPS başlatılmadan önce varsayılan 7,4 V bus ile ilk güç talebini hesaplar; ilk EPS adımında
 gerçek gerilime geçer.
 
 ## Trick'siz zamanlayıcı: `Spacecraft`

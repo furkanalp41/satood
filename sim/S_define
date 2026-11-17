@@ -32,7 +32,8 @@ LIBRARY DEPENDENCIES: ()
 // Timing (INTERFACES.md): propagate jobs start at t = dt and integrate [t - dt, t]; instantaneous jobs
 // start at t = 0. DR at time t records the state at time t.
 // Initialization order is explicit (P1 ... P7): mode manager (t = 0 command, heater thresholds) -> env ->
-// ADCS -> thermal (thermostat at t = 0) -> EPS (operating point at t = 0) -> payload -> telemetry.
+// ADCS -> thermal (thermostat at t = 0) -> payload (standby demand at t = 0) -> EPS (operating point at t = 0,
+// from every load's t = 0 demand) -> telemetry.
 //
 // sim/models/system/include/Spacecraft.hh mirrors this job table without Trick (host tests, web demo).
 // KEEP THE TWO IN STEP: `make run-nominal` compares the Trick telemetry with that scheduler.
@@ -102,7 +103,7 @@ public:
     MeasurementFrame* meas;   /* ** -> sig.meas */
 
     EpsSimObject() : env(0), att(0), thermal(0), faults(0), demand(0), power(0), meas(0) {
-        P5 ("initialization") model.init(*env, *att, *thermal, *demand, *power);
+        P6 ("initialization") model.init(*env, *att, *thermal, *demand, *power);
         P30 (1.0, 1.0, "scheduled") model.step(1.0, *env, *att, *thermal, *faults, *demand, *power);
         P40 (1.0, "scheduled") model.measure(*meas);
         // Coulomb counter: integrates the MEASURED battery current (after the P50 sensor faults).
@@ -155,7 +156,7 @@ public:
     MeasurementFrame* meas;   /* ** -> sig.meas */
 
     PayloadSimObject() : cmd(0), power(0), thermal(0), faults(0), demand(0), request(0), meas(0) {
-        P6 ("initialization") model.init(*thermal);
+        P5 ("initialization") model.init(*thermal, *demand);
         P70 (1.0, "scheduled") model.step(1.0, exec_get_sim_time(), *cmd, *power, *thermal, *faults, *demand,
                                           *request, *meas);
     }

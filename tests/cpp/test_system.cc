@@ -78,6 +78,10 @@ TEST(System, TimeZeroTelemetryIsTheInitialState) {
     EXPECT_EQ(sc.telemetry.value[CH_FSW_MODE], MODE_NOMINAL_SUN);
     EXPECT_DOUBLE_EQ(sc.telemetry.value[CH_EPS_BATT_SOC_EST], sc.eps.p.soc0);
     EXPECT_EQ(sc.telemetry.value[CH_PL_STATE], PL_STANDBY);
+    // ... and EPS already powers it: the t = 0 operating point uses the payload's initial (standby) demand, so
+    // the t = 0 row is consistent (payload init P5 before EPS init P6; T1A).
+    EXPECT_DOUBLE_EQ(sc.eps.load_power[LOAD_PAYLOAD], sc.payload.standby_power);
+    EXPECT_GT(sc.telemetry.value[CH_EPS_PAYLOAD_CURRENT], 0.5 * sc.payload.standby_power / 8.4);
     EXPECT_GT(sc.telemetry.value[CH_EPS_BUS_VOLTAGE], 7.0);
     EXPECT_NEAR(sc.telemetry.value[CH_TH_T_BATT], sc.thermal_state.temp[TH_BATT] - 273.15, 1.0);
     // ... but nothing was propagated: the orbit is still at its initial state.
