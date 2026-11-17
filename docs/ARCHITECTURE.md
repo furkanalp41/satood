@@ -292,7 +292,8 @@ Her satır için `tests/cpp/test_coupling_*.cc` veya Trick seviyesinde bir senar
 
 ## 5. Hata enjeksiyon çerçevesi
 
-Ayrıntılı aile tanımları ve OOD bölmeleri: [`FAULT_MODEL.md`](FAULT_MODEL.md).
+Ayrıntılı aile tanımları ve OOD bölmeleri: [`FAULT_MODEL.md`](FAULT_MODEL.md). Uygulama, zaman semantiği ve
+doğrulama: [`notes/FAULT_INJECTOR.md`](notes/FAULT_INJECTOR.md) (T20).
 
 ### 5.1 Veri modeli
 
@@ -300,19 +301,21 @@ Ayrıntılı aile tanımları ve OOD bölmeleri: [`FAULT_MODEL.md`](FAULT_MODEL.
 struct FaultSpec {               // sim/models/faults/include/FaultSpec.hh
     int    id;                   // koşu içi benzersiz
     int    family;               // FaultFamily enum (faults.yaml'dan üretilir)
-    int    target;               // ChannelId (sensör) veya ComponentId (bileşen)
+    int    target;               // ChannelId (sensör, 0…49) veya ComponentId (bileşen, 100'den başlar)
     double t_onset;              /* (s) */
-    double t_end;                /* (s) kalıcı arıza için koşu sonu */
-    double severity;             /* (--) normalize şiddet, bkz. §5.3 */
-    int    profile;              // STEP | RAMP | INTERMITTENT
-    double p[4];                 // aileye özgü ek parametreler (ör. intermittent olasılığı)
+    double t_end;                /* (s) etkin aralık [t_onset, t_end); negatif = koşu sonuna kadar */
+    double severity;             /* (--) işaretli, normalize şiddet, bkz. §5.3 */
+    int    profile;              // bileşen aileleri: FP_STEP | FP_RAMP
+    double p[4];                 // aile parametreleri (intermittent: p[0] olasılık; rampa: p[0] süre)
 };
-class FaultInjector {
+class FaultInjector {            // sim/models/faults/include/FaultInjector.hh
 public:
     FaultSpec specs[8]; int n_specs;     // Trick input.py'dan doldurulur
-    void apply_component(double t, Components& c);
-    void apply_sensor(double t, Measurements& m, Rng& rng);
-    LabelFrame label(double t) const;    // fault_active, family, target, severity, id
+    int  init();                                           // kayıtları doğrular; reddedilen sayısını döndürür
+    void apply_component(double t, ComponentFaults& c);    // P20, 1 Hz
+    void apply_sensor(double t, MeasurementFrame& m);      // P50, 10 Hz: sensörlerden sonra, FSW'den önce
+    void label(double t, TelemetryBus& bus) const;         // P80: fault_active, id, family, target, severity
+    bool write_events(double t_run_end) const;             // koşu sonu: events.json
 };
 ```
 
@@ -322,10 +325,10 @@ public:
 |---|---|
 | `bias` | `y + s·σ` (adım) |
 | `drift` | `y + s·σ·(t − t₀)/τ_ref` (rampa, τ_ref = 600 s) |
-| `stuck` | `y(t₀)` sabit (s kullanılmaz; süre parametresi) |
+| `stuck` | `y(t₀)` sabit: başlangıç karesindeki okuma (s kullanılmaz; süre parametresi) |
 | `noise` | `y + (s)·σ·N(0,1)` ek gürültü |
-| `scale` | `ȳ + (1 + s)(y − ȳ)` (kazanç hatası) |
-| `intermittent` | olasılık p ile `y` yerine spike/dropout |
+| `scale` | `y + s·(y − y_ref)` (kazanç hatası; `y_ref` kalibrasyon noktası: 0, °C kanallarında 25 °C) |
+| `intermittent` | her saniye olasılık p ile o saniye boyunca `y ± s·σ` (spike; dropout v2 adayı) |
 
 ### 5.3 Şiddet normalizasyonu (zorluk kontrolü)
 
@@ -338,8 +341,10 @@ anlamlı hâle gelir. Bileşen arızalarında şiddet fiziksel parametrenin oran
 ### 5.4 Etiketleme
 
 Her telemetri satırı için:
-`fault_active ∈ {0,1}`, `fault_id`, `family`, `target`, `severity`, `t_since_onset`.
-Ayrıca koşu başına `events.json`: `[t_onset, t_end]` aralıkları (olay-tabanlı metrikler için).
+`fault_active ∈ {0,1}`, `fault_id`, `fault_family`, `fault_target`, `fault_severity`
+(`t_since_onset` sütun değildir; olay listesinden türetilir). Aynı anda birden çok arıza etkinse satır en erken
+başlayanı gösterir. Ayrıca koşu başına `events.json`: her arıza için `[t_onset, t_end)` aralığı ve parametreleri
+(olay-tabanlı metrikler için).
 **Not:** etiket "kök neden aktif"tir; bağlaşım üzerinden etkilenen kanallar ayrıca
 `affected_channels` analizinde (Faz 3 EDA) türetilir, model girdisi değildir.
 

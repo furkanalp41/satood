@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from satood.io import RunData, write_index, write_run
-from satood.schema_gen import CHANNEL_INDEX, CHANNELS, FAULT_FAMILIES, LABEL_COLUMNS
+from satood.schema_gen import CHANNEL_INDEX, CHANNELS, FAULT_FAMILIES, LABEL_COLUMNS, SCALE_REFERENCE
 
 ORBIT_PERIOD_S = 5677.0
 ILLUM_COS_THRESHOLD = -0.426  # ~%64 güneşte (β≈0)
@@ -71,7 +71,12 @@ def nominal_signals(seed: int, duration_s: int) -> tuple[np.ndarray, np.ndarray]
 
 
 def apply_sensor_fault(data: np.ndarray, t: np.ndarray, fault: dict, seed: int) -> np.ndarray:
-    """docs/ARCHITECTURE.md §5.2 formülleri; σ = kanal sigma_ref (ADR-005)."""
+    """docs/ARCHITECTURE.md §5.2 formülleri; σ = kanal sigma_ref (ADR-005).
+
+    Gerçek enjektörle (sim/models/faults, T20) aynı tanımlar: stuck başlangıç anındaki değeri tutar, scale
+    kalibrasyon noktasına göre kazanç hatasıdır, intermittent ±s·σ spike'tır. Fark: gerçek enjektör arızayı FSW'den
+    önce uygular ve arıza kapalı çevrimle başka kanallara yayılır; mock yalnız hedef kanalı değiştirir.
+    """
     rng = np.random.default_rng([seed, STREAM_FAULT])
     out = data.copy()
     j = CHANNEL_INDEX[fault["target"]]
@@ -84,12 +89,11 @@ def apply_sensor_fault(data: np.ndarray, t: np.ndarray, fault: dict, seed: int) 
         case "drift":
             y = y + s * sigma * (t[m] - fault["t_onset"]) / 600.0
         case "stuck":
-            y = np.full_like(y, data[np.argmax(m) - 1, j])
+            y = np.full_like(y, data[np.argmax(m), j])
         case "noise":
             y = y + s * sigma * rng.normal(0, 1, y.shape)
         case "scale":
-            mean = data[~m, j].mean()
-            y = mean + (1 + s) * (y - mean)
+            y = y + s * (y - SCALE_REFERENCE.get(fault["target"], 0.0))
         case "intermittent":
             hit = rng.random(y.shape) < fault.get("p", 0.02)
             y = np.where(hit, y + s * sigma * rng.choice([-1, 1], y.shape), y)

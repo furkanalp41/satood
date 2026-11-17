@@ -37,8 +37,10 @@ gerçek gerilime geçer.
    duman testi iki telemetriyi 50 kanalın tamamında karşılaştırır.
 3. **Web sürümü.** WebAssembly'ye derlenen çekirdek budur (`web/`, ayrı PR).
 
-Arıza enjektörü (T20) gelene kadar iki kanca onun yerini tutar: `component_fault_hook` (P20) ve
-`sensor_fault_hook` (P50).
+Arıza enjektörü (T20) `Spacecraft::injector` olarak aynı fazlarda koşar (P20 bileşen, P50 sensör, P80 etiket);
+`make run-fault` Trick ile `Spacecraft`'ı sekiz arıza altında karşılaştırır ([FAULT_INJECTOR](FAULT_INJECTOR.md)).
+Eski iki kanca (`component_fault_hook`, `sensor_fault_hook`) test kancası olarak duruyor; enjektörden sonra
+çağrılırlar.
 
 > **İki tablo birlikte değişir.** `S_define`'a bir job eklenir, taşınır ya da fazı değişirse `Spacecraft.cpp` de
 > değişmelidir. Unutulursa `make run-nominal` kırılır: iki job'un sırasını bilerek değiştirdiğimde duman testi

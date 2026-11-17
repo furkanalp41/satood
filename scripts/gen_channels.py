@@ -93,7 +93,8 @@ def gen_enum_header(ch: dict, fa: dict) -> str:
     lines += [f"    FF_COUNT = {len(fa['families']) + 1}", "};", ""]
     comps = component_targets(fa)
     lines += [
-        "// Targets of the component-layer fault families. Sensor-layer families target a ChannelId (0 ... CH_COUNT - 1),",
+        "// Targets of the component-layer fault families. Sensor-layer families target a ChannelId (0 ... CH_COUNT"
+        " - 1),",
         f"// so a fault_target label identifies its target on its own: below {COMPONENT_ID_BASE} a channel, from "
         f"{COMPONENT_ID_BASE} a component.",
         "enum ComponentId {",
@@ -185,6 +186,8 @@ def gen_python(ch: dict, fa: dict) -> str:
         for c in ch["channels"]
     ]
     fams = {f["name"]: f["code"] for f in fa["families"]}
+    refs = scale_reference(ch, fa)
+    scale_nonzero = {c["name"]: refs[i] for i, c in enumerate(ch["channels"]) if refs[i] != 0.0}
     return "\n".join(
         [
             f'"""{BANNER}"""',
@@ -208,7 +211,7 @@ def gen_python(ch: dict, fa: dict) -> str:
             f"FAULT_TARGETS = { {f['name']: list(f['targets']) for f in fa['families'] if f.get('targets')}!r}",
             "",
             "# scale ailesinin kalibrasyon noktası (y' = y + s·(y − y_ref)); yalnız sıfırdan farklı olanlar.",
-            f"SCALE_REFERENCE = { {c['name']: r for c, r in zip(ch['channels'], scale_reference(ch, fa)) if r != 0.0}!r}",
+            f"SCALE_REFERENCE = {scale_nonzero!r}",
             "",
         ]
     )
@@ -228,6 +231,23 @@ def gen_dr(ch: dict) -> str:
     return "\n".join(lines)
 
 
+def gen_fault_ids(ch: dict, fa: dict) -> str:
+    """Trick girdi dosyaları için ad -> kimlik tabloları (sim/Modified_data/fault_specs.py kullanır).
+
+    Girdi dosyası Trick'in gömülü Python'unda koşar; orada `satood` paketi yoktur, bu yüzden tablo ayrı üretilir.
+    """
+    targets = {c["name"]: i for i, c in enumerate(ch["channels"]) if c["kind"] == "sensor"}
+    targets |= dict(component_targets(fa))
+    return "\n".join(
+        [
+            f"# {BANNER}",
+            f"FAULT_FAMILY_CODE = { {f['name']: f['code'] for f in fa['families']}!r}",
+            f"FAULT_TARGET_ID = {targets!r}",
+            "",
+        ]
+    )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -238,6 +258,7 @@ def main() -> None:
         ROOT / "sim/models/telemetry/include/channels_meta_gen.hh": gen_meta_header(ch, fa),
         ROOT / "python/satood/schema_gen.py": gen_python(ch, fa),
         ROOT / "sim/Modified_data/telemetry_dr.py": gen_dr(ch),
+        ROOT / "sim/Modified_data/fault_ids_gen.py": gen_fault_ids(ch, fa),
     }
     stale = []
     for path, text in outputs.items():

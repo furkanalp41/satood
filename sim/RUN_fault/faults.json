@@ -1,0 +1,10 @@
+[
+  {"fault_id": 0, "family": "bias", "target": "adcs.gyro_x", "t_onset": 1500, "t_end": 2100, "severity": 6.0},
+  {"fault_id": 1, "family": "drift", "target": "eps.batt_current", "t_onset": 1800, "t_end": 5000, "severity": 2.0},
+  {"fault_id": 2, "family": "stuck", "target": "th.t_batt", "t_onset": 2500, "t_end": 3500, "severity": 0.0},
+  {"fault_id": 3, "family": "noise", "target": "adcs.mag_y", "t_onset": 3000, "t_end": 4000, "severity": 4.0},
+  {"fault_id": 4, "family": "scale", "target": "eps.sa_dep_current", "t_onset": 4200, "t_end": 5200, "severity": -0.3},
+  {"fault_id": 5, "family": "intermittent", "target": "adcs.rw2_speed", "t_onset": 5000, "t_end": 7000, "severity": 12.0, "p": [0.05]},
+  {"fault_id": 6, "family": "solar_degradation", "target": "panel_dep", "t_onset": 6000, "t_end": -1, "severity": 0.4, "profile": "ramp", "p": [600.0]},
+  {"fault_id": 7, "family": "rw_friction", "target": "rw1", "t_onset": 8000, "t_end": 9000, "severity": 4.0}
+]

@@ -3,7 +3,7 @@ GHCR_IMAGE ?= ghcr.io/furkanalp41/satood-trick:25.1.1
 DOCKER_RUN  = docker run --rm -it -v $(CURDIR):/work -w /work $(IMAGE)
 DOCKER_EXEC = docker run --rm -v $(CURDIR):/work -w /work/sim $(IMAGE)
 
-.PHONY: pull push-image image shell sim run-nominal sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan web web-test web-serve
+.PHONY: pull push-image image shell sim run-nominal run-fault sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan web web-test web-serve
 
 pull:             ## Hazır Trick imajını GHCR'den çek (derlemeye gerek yok; gh'de read:packages yetkisi gerekir)
 	gh auth token | docker login ghcr.io -u "$$(gh api user --jq .login)" --password-stdin
@@ -36,6 +36,13 @@ run-nominal: sim  ## RUN_nominal koşusu + duman testi (zaman semantiği, şema,
 	@# Trick'siz referans kosu (Spacecraft zamanlayicisi), Trick ile AYNI imajda derlenir; duman testi ikisini karsilastirir.
 	$(DOCKER_EXEC) bash scripts_in_image/reference_run.sh
 	uv run python scripts/sim_smoke_check.py
+
+run-fault: sim    ## RUN_fault koşusu (8 arıza: altı sensör ailesi + iki bileşen) + Trick ↔ Spacecraft karşılaştırması
+	@# Once: gecersiz ariza kaydi simulasyonu baslangicta, hata koduyla durdurmali.
+	$(DOCKER_EXEC) bash -c 'if ./S_main_*.exe RUN_fault_invalid/input.py > RUN_fault_invalid/run.log 2>&1; then echo "HATA: gecersiz FaultSpec ile kosu basladi"; exit 1; fi; grep -q "invalid FaultSpec" RUN_fault_invalid/run.log || (tail -20 RUN_fault_invalid/run.log; echo "HATA: beklenen hata iletisi yok"; exit 1)'
+	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_fault/input.py > RUN_fault/run.log 2>&1 || (tail -30 RUN_fault/run.log; exit 1)'
+	$(DOCKER_EXEC) bash scripts_in_image/reference_run.sh RUN_fault
+	uv run python scripts/sim_fault_check.py
 
 sim-clean:
 	$(DOCKER_EXEC) bash -c 'trick-CP -c 2>/dev/null; rm -rf build S_main_*.exe S_source.* makefile .S_library_* trick.zip RUN_*/log_* RUN_*/S_* RUN_*/*.header'
