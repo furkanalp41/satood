@@ -111,7 +111,7 @@ def sanity_checks(df: pd.DataFrame, beta_deg: float = -17.4, warmup_s: float = W
 
     # Isıl: batarya termostat bandında çevrime giriyor (ısıtıcı açık-kapalı), iç düğümler kanal aralığında.
     duty = w["th.heater_on"].mean()
-    out.append(_ok("ısıtıcı görev oranı (0, 1)", 0.0 <= duty < 1.0, f"{duty:.1%}", "doymamış"))
+    out.append(_ok("ısıtıcı doymamış", 0.0 <= duty < 1.0, f"görev oranı {duty:.1%}", "[0, 1): 0 tutulmasız yörüngede"))
 
     # Bütün kanallar channels.yaml aralığında (sürekli kanallarda 5σ_ref gürültü payı; bayraklar tam).
     bad = []
