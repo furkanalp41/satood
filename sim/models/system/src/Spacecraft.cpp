@@ -6,6 +6,7 @@ PURPOSE: (Trick-free scheduler of the coupled spacecraft: mirror of the S_define
 Spacecraft::Spacecraft() : frame(0) {}
 
 void Spacecraft::set_seed(unsigned long long seed) {
+    injector.seed = seed;
     adcs_sensors.seed = seed;
     eps.p.seed = seed;
     thermal.p.seed = seed;
@@ -15,6 +16,8 @@ void Spacecraft::set_seed(unsigned long long seed) {
 void Spacecraft::init() {
     frame = 0;
     // "initialization" jobs, in the phase order of S_define (P1 ... P7).
+    injector.init();                                      // P1: fault table, then the t = 0 component hooks:
+    injector.apply_component(0.0, faults);                //     the models' t = 0 state sees a fault active from 0
     mode_manager.init(cmd);                               // P1: t = 0 command (heater thresholds)
     environment.init(env);                                // P2
     adcs_dyn.init(env, power, att, demand);               // P3
@@ -44,7 +47,10 @@ void Spacecraft::scheduled_jobs(bool propagate) {
     // P10 environment (1 Hz, propagate): orbit over [t - 1, t], Sun, eclipse, field.
     if (propagate && slow) environment.step(1.0, env);
     // P20 component faults (1 Hz, from t = 0).
-    if (slow && component_fault_hook) component_fault_hook(t, faults);
+    if (slow) {
+        injector.apply_component(t, faults);
+        if (component_fault_hook) component_fault_hook(t, faults);
+    }
     // P30 propagate, in the S_define order ADCS -> EPS -> thermal (INTERFACES 3).
     if (propagate) {
         adcs_dyn.step(dt_fast, env, act, faults, power, att, demand);
@@ -60,6 +66,7 @@ void Spacecraft::scheduled_jobs(bool propagate) {
         thermal.measure(meas);
     }
     // P50 sensor faults (10 Hz, from t = 0).
+    injector.apply_sensor(t, meas);
     if (sensor_fault_hook) sensor_fault_hook(t, slow, meas);
     // P60 coulomb counter -> P61 mode manager -> P62 ADCS estimator + control law.
     if (slow) {
@@ -71,5 +78,6 @@ void Spacecraft::scheduled_jobs(bool propagate) {
     if (slow) {
         payload.step(1.0, t, cmd, power, thermal_state, faults, demand, payload_req, meas);
         telemetry.pack(meas);
+        injector.label(t, telemetry);
     }
 }

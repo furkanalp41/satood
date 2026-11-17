@@ -20,12 +20,13 @@ LIBRARY DEPENDENCIES: ()
 ##include "payload/include/Payload.hh"
 ##include "fsw/include/ModeManager.hh"
 ##include "telemetry/include/TelemetryBus.hh"
+##include "faults/include/FaultInjector.hh"
 
 // Phase map (ARCHITECTURE 4.2):
-//   P10 env | P20 faults.component (T20) | P30 propagate: adcs -> eps -> thermal (sim object order)
-//   P40 sensors | P50 faults.sensor (T20)
+//   P10 env | P20 fi: component faults | P30 propagate: adcs -> eps -> thermal (sim object order)
+//   P40 sensors | P50 fi: sensor faults (after the sensors, before the flight software: FI-04)
 //   P60 coulomb counter -> P61 mode manager -> P62 ADCS estimator + control law (FSW sub-phases)
-//   P70 payload + communications | P80 telemetry pack
+//   P70 payload + communications | P80 telemetry pack, then the fault labels of the same instant
 // Rates: ADCS dynamics / sensors / control 0.1 s; orbit / EPS / thermal / mode manager / payload /
 // telemetry 1.0 s.
 // Timing (INTERFACES.md): propagate jobs start at t = dt and integrate [t - dt, t]; instantaneous jobs
@@ -160,21 +161,45 @@ public:
     }
 };
 
-// TODO(T20):     FaultsSimObject   P20 (1.0) apply_component -> faults; P50 (0.1) apply_sensor -> meas
+// Fault injector (T20). The input file fills fi.inj.specs / n_specs (sim/Modified_data/fault_specs.py).
+class FaultsSimObject : public Trick::SimObject {
+public:
+    FaultInjector inj;
+    ComponentFaults* faults;  /* ** -> sig.faults */
+    MeasurementFrame* meas;   /* ** -> sig.meas */
+
+    // A rejected FaultSpec would give a nominal run that the campaign believes to be faulty: stop instead.
+    // Then the t = 0 component hooks, before the models' own initialization reads them (thermal, P4).
+    void start() {
+        if (inj.init() > 0) {
+            exec_terminate_with_return(1, __FILE__, __LINE__, "FaultInjector: invalid FaultSpec in the input file");
+        }
+        inj.apply_component(0.0, *faults);
+    }
+
+    FaultsSimObject() : faults(0), meas(0) {
+        P1 ("initialization") start();
+        P20 (1.0, "scheduled") inj.apply_component(exec_get_sim_time(), *faults);
+        P50 (0.1, "scheduled") inj.apply_sensor(exec_get_sim_time(), *meas);
+        ("shutdown") inj.write_events(exec_get_sim_time());
+    }
+};
 
 class TelemetrySimObject : public Trick::SimObject {
 public:
     TelemetryBus bus;
     MeasurementFrame* meas;   /* ** -> sig.meas */
+    FaultInjector* inj;       /* ** -> fi.inj */
 
-    TelemetrySimObject() : meas(0) {
+    TelemetrySimObject() : meas(0), inj(0) {
         P7 ("initialization") bus.clear();
         P80 (1.0, "scheduled") bus.pack(*meas);
-        // TODO(T20): fault labels from the FaultInjector
+        P80 (1.0, "scheduled") inj->label(exec_get_sim_time(), bus);
     }
 };
 
 SignalsSimObject sig;
+FaultsSimObject fi;  // first: its P1 initialization precedes every model's
 EnvSimObject env;
 AdcsSimObject adcs;
 EpsSimObject eps;
@@ -226,4 +251,8 @@ void create_connections() {
     payload.meas = &sig.meas;
 
     tlm.meas = &sig.meas;
+    tlm.inj = &fi.inj;
+
+    fi.faults = &sig.faults;
+    fi.meas = &sig.meas;
 }

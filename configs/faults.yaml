@@ -26,6 +26,10 @@ sensor_target_groups:
                     eps.bus_voltage, eps.batt_voltage, eps.batt_current, eps.load_current]
   thermal_sensors: [th.t_px, th.t_mx, th.t_py, th.t_my, th.t_pz, th.t_mz, th.t_batt, th.t_obc, th.t_payload, th.t_rw]
 
+# scale (S5) ailesinin kalibrasyon noktası: y' = y + s·(y − y_ref). Birimi burada olmayan kanallarda y_ref = 0
+# (kazanç hatası sıfıra göre). °C'de sıfır keyfî olduğu için sıcaklık kanalları 25 °C'ye göre ölçeklenir (T20 kararı).
+scale_reference_by_unit: {degC: 25.0}
+
 timing:
   warmup_s: 600
   onset_s: [1200, -3000]     # negatif = koşu sonundan geriye
