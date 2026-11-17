@@ -10,12 +10,27 @@
 </head>
 <body>
 <!-- body:start -->
+<section class="hero" id="hero" aria-labelledby="hero-title">
+  <video class="hero-media" id="hero-video" muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video>
+  <div class="hero-inner">
+    <p class="eyebrow mono">SatOOD · 6U yer gözlem uydusu · 500 km güneş eşzamanlı yörünge</p>
+    <h1 id="hero-title">Canlı uydu simülatörü</h1>
+    <p class="sub">Uydunun bağlaşık modeli tarayıcınızda çalışıyor: yörünge, yönelim kontrolü, güç, ısıl, faydalı yük ve uçuş yazılımı. Sahnedeki her hareket simülatörün çıktısıdır; arıza enjekte edip alt sistemler arasında nasıl yayıldığını izleyin.</p>
+    <ul class="facts mono" aria-label="Simülatör özeti">
+      <li><b>50</b> telemetri kanalı</li>
+      <li><b>1 Hz</b> çerçeve</li>
+      <li><b>10</b> ısıl düğüm</li>
+      <li><b>C++ → WebAssembly</b></li>
+    </ul>
+    <a class="hero-cta" href="#stage">Konsola in <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
 <div class="wrap">
 
   <header class="top">
     <div class="title">
-      <h1>SatOOD Canlı Simülatör</h1>
-      <p class="sub">6U yer gözlem uydusunun bağlaşık modeli tarayıcınızda çalışıyor: yörünge, yönelim kontrolü, güç, ısıl, faydalı yük ve uçuş yazılımı. Sahnedeki her hareket simülatörün çıktısıdır; arıza enjekte edip alt sistemler arasında nasıl yayıldığını izleyin.</p>
+      <h2>Görev konsolu</h2>
+      <p class="sub">Koşu ayarını değiştirince simülasyon baştan başlar.</p>
     </div>
     <div class="controls" role="group" aria-label="Koşu ayarları">
       <label class="field"><span>Yerel düğüm saati</span>
@@ -135,10 +150,18 @@
     </details>
   </section>
 
-  <footer class="foot">
+  <footer class="foot" id="foot">
+    <div class="credits">
+      <span class="credits-label mono">Projeyi yapanlar</span>
+      <ul>
+        <li>Furkan Alp Günay</li>
+        <li>Büşra Mangaoğlu</li>
+        <li>İbrahim Arda Çankaya</li>
+      </ul>
+    </div>
     <p><strong>Sahne neyi gösteriyor?</strong> Uydunun konumu, yönelimi, Güneş'in yönü, tutulma, sıcaklıklar ve teker hızları doğrudan simülatörden gelir; uydu modeli de modellerdeki ölçülerle kuruldu (gövde 10 × 22,6 × 36,6 cm, hücreler +X ve ±Y yüzlerinde ve +Z ucundaki iki kanatta, kamera −Z'de). Görsel olan ama simüle edilmeyenler: Dünya'nın bulut ve yüzey dokusu, antenlerin ve sensörlerin gövdedeki yeri, görüntüleme konisi ile verici halkalarının biçimi. Yer istasyonu geçişleri simülatörde zaman çizelgesidir; belirli bir yer konumu yoktur.</p>
     <p><strong>Bu sayfa ne çalıştırıyor?</strong> Trick simülatöründeki C++ modellerinin aynısı WebAssembly'ye derlendi; sunucu yok, hesap tarayıcınızda yapılıyor (<span id="engine">yükleniyor…</span>). Yerel derlemeyle 50 kanalda karşılaştırıldı: en büyük fark tam ölçeğin 5×10⁻¹⁴'ü.</p>
-    <p>Görseller: Dünya dokuları NASA Blue Marble ve Black Marble (kamu malı); yalıtım folyosu dokusu üretken yapay zekâ ile üretildi; çizim three.js ile yapılıyor.</p>
+    <p>Görseller: Dünya dokuları NASA Blue Marble ve Black Marble (kamu malı); bulut haritası, gök panoraması, uydu yüzey dokuları, kapak videosu ve arka plan görselleri üretken yapay zekâ ile üretildi (gerçek gözlem değildir); çizim three.js ile yapılıyor.</p>
     <p>Buradaki arıza enjektörü tanıtım amaçlıdır; veri kümesinin enjektörü ayrı bir bileşendir ve veri kümesi yalnız Trick ile üretilir. Sensör arızalarının şiddeti kanalın nominal ölçeği σ cinsindendir.</p>
   </footer>
 </div>

@@ -5,6 +5,26 @@
 "use strict";
 (() => {
   const BASE = typeof window.SATOOD_BASE === "string" ? window.SATOOD_BASE : "dist/";
+  const ASSETS = typeof window.SATOOD_ASSETS === "string" ? window.SATOOD_ASSETS : "assets/";
+  // Görev kontrol teması: sayfa her zaman koyu. Arka plan görsellerinin yolu barındırmaya göre değiştiği için
+  // (assets/ ya da ../assets/) buradan verilir; kapak videosu yalnız görünürken ve hareket azaltma kapalıyken oynar.
+  {
+    const root = document.documentElement;
+    root.dataset.theme = "dark";
+    for (const [name, file] of [["--bg-blueprint", "bg_blueprint.jpg"], ["--bg-mission", "bg_mission.jpg"], ["--hero-poster", "hero_poster.jpg"]])
+      root.style.setProperty(name, `url("${new URL(ASSETS + file, document.baseURI).href}")`);
+    const video = document.getElementById("hero-video");
+    if (video && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Video, sahne kurulduktan sonra başlar: açılışta doku ve gölgelendirici yüküyle yarışmasın (donanım video
+      // çözmenin açık olduğu başsız Chrome'da eşzamanlı açılış WebGL bağlamını düşürüyordu).
+      window.addEventListener("satood:scene-ready", () => {
+        video.src = ASSETS + "hero.mp4";
+        if ("IntersectionObserver" in window)
+          new IntersectionObserver(([e]) => { if (e.isIntersecting) video.play().catch(() => {}); else video.pause(); }).observe(video);
+        else video.play().catch(() => {});
+      }, { once: true });
+    } else if (video) video.hidden = true;
+  }
   const $ = (id) => document.getElementById(id);
   const TR = "tr-TR";
   const fmt = (v, digits = 2) => (Number.isFinite(v) ? v.toLocaleString(TR, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "—");
@@ -572,14 +592,16 @@
       for (const el of document.querySelectorAll(".hud-tr, .hud-br")) el.hidden = true;
     };
     scene3d = window.SatScene && window.SatScene.create($("scene"), {
-      assets: typeof window.SATOOD_ASSETS === "string" ? window.SATOOD_ASSETS : "assets/",
+      assets: ASSETS,
       labelLayer: $("stage-labels"),
       onLost: () => { scene3d = null; fail("Üç boyutlu görünüm durdu (grafik bağlamı kayboldu). Sayfayı yenileyin; grafikler ve telemetri çalışmaya devam ediyor."); },
     });
     if (!scene3d) {
       fail("Üç boyutlu görünüm bu tarayıcıda açılamadı (WebGL gerekli). Simülasyon çalışıyor; grafikler ve telemetri aşağıda.");
+      window.dispatchEvent(new Event("satood:scene-ready"));
       return;
     }
+    setTimeout(() => window.dispatchEvent(new Event("satood:scene-ready")), 3000); // dokular yüklenip programlar derlensin
     $("thermal-ramp").style.background = scene3d.rampCss;
     for (const b of document.querySelectorAll(".seg button")) b.addEventListener("click", () => setView(b.dataset.view));
     const toggle = (id, apply) => $(id).addEventListener("click", () => {
