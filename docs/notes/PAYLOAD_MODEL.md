@@ -7,7 +7,7 @@ Arayüz: [INTERFACES](../INTERFACES.md) §4.1–§4.2 · S_define bağlantısı 
 
 | Job | Faz / hız | Okur | Yazar |
 |---|---|---|---|
-| `init` | initialization | thermal | iç durum (dedektör = faydalı yük düğümü, boş tampon) |
+| `init` | initialization (P5, EPS'ten önce) | thermal | iç durum (dedektör = faydalı yük düğümü, boş tampon), `LOAD_PAYLOAD` = bekleme gücü, `LOAD_COMMS` = 0 (EPS'in t = 0 çalışma noktası için) |
 | `step(dt, t)` | **P70 (1.0), t = 0'dan**, FSW'den sonra | `ModeCommand` (t), `PowerState.bus_voltage` (t), `ThermalState[TH_PAYLOAD]` (t), faults | `LOAD_PAYLOAD`, `LOAD_COMMS`, `PayloadRequest`, `pl.state`, `pl.detector_temp`, `pl.buffer_fill`, `com.tx_on` |
 
 `step` t anındaki takvim ve FSW komutuyla [t, t + dt] için durum ve verici kararını verir (ZOH). Kanalları t anındaki
