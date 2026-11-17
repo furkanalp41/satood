@@ -83,6 +83,14 @@
     const sigma = fn("sat_channel_sigma", "number", ["number"]);
     api.channels = Array.from({ length: count }, (_, c) => ({ name: name(c), unit: unit(c), lo: lo(c), hi: hi(c), sigma: sigma(c) }));
     api.index = Object.fromEntries(api.channels.map((c, i) => [c.name, i]));
+    // Uydu geometrisi model parametrelerinden: üç boyutlu sahne gövdeyi ve panelleri bunlardan kurar.
+    const faceArea = fn("sat_face_area", "number", ["number"]);
+    const panelArea = fn("sat_panel_area", "number", ["number"]);
+    const panelNormal = fn("sat_panel_normal", "number", ["number", "number"]);
+    api.geometry = {
+      faceArea: Array.from({ length: fn("sat_face_count", "number")() }, (_, f) => faceArea(f)),
+      panels: Array.from({ length: fn("sat_panel_count", "number")() }, (_, i) => ({ area: panelArea(i), normal: [0, 1, 2].map((k) => panelNormal(i, k)) })),
+    };
     return api;
   }
 
@@ -593,6 +601,7 @@
     };
     scene3d = window.SatScene && window.SatScene.create($("scene"), {
       assets: ASSETS,
+      geometry: api.geometry,
       labelLayer: $("stage-labels"),
       onLost: () => { scene3d = null; fail("Üç boyutlu görünüm durdu (grafik bağlamı kayboldu). Sayfayı yenileyin; grafikler ve telemetri çalışmaya devam ediyor."); },
     });

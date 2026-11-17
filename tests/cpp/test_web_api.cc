@@ -10,6 +10,10 @@
 
 #include <gtest/gtest.h>
 
+#include "common/include/interfaces.hh"
+#include "eps/include/Eps.hh"
+#include "thermal/include/Thermal.hh"
+
 extern "C" {
 void sat_configure(double seed, double ltan_hours, double soc0);
 void sat_reset();
@@ -24,6 +28,11 @@ int sat_add_sensor_fault(int channel, int kind, double severity, double t_on, do
 int sat_add_component_fault(int kind, int index, double value, double t_on, double t_off);
 void sat_remove_fault(int id);
 void sat_clear_faults();
+int sat_panel_count();
+double sat_panel_area(int i);
+double sat_panel_normal(int i, int axis);
+int sat_face_count();
+double sat_face_area(int f);
 }
 
 namespace {
@@ -73,6 +82,54 @@ TEST(WebApi, PageNamesExistInTheInterface) {
                              "th.t_obc", "th.t_payload", "th.t_px", "th.t_py", "th.t_pz", "th.t_rw"}) {
         EXPECT_GE(channel(name), 0) << name;
     }
+}
+
+TEST(WebApi, SceneGeometryComesFromTheModels) {
+    // web/scene3d.js builds the spacecraft from these values instead of keeping its own copy (PR #74 review).
+    // The interface must return the model parameters, and the parameters must have the properties the drawing
+    // relies on. If this test fails after a model change, look at "güneş panelleri" and bodyHalf in scene3d.js.
+    start();
+    const Eps eps;
+    const Thermal thermal;
+    ASSERT_EQ(sat_panel_count(), PANEL_COUNT);
+    ASSERT_EQ(sat_face_count(), TH_FACE_COUNT);
+    for (int i = 0; i < PANEL_COUNT; ++i) {
+        EXPECT_EQ(sat_panel_area(i), eps.p.panel_area[i]) << "panel " << i;
+        for (int k = 0; k < 3; ++k) EXPECT_EQ(sat_panel_normal(i, k), eps.p.panel_normal_b[i][k]) << "panel " << i;
+    }
+    for (int f = 0; f < TH_FACE_COUNT; ++f) EXPECT_EQ(sat_face_area(f), thermal.p.face_area[f]) << "face " << f;
+    EXPECT_EQ(sat_panel_area(-1), 0.0);
+    EXPECT_EQ(sat_panel_area(PANEL_COUNT), 0.0);
+    EXPECT_EQ(sat_panel_normal(0, 3), 0.0);
+    EXPECT_EQ(sat_face_area(TH_FACE_COUNT), 0.0);
+
+    // 1. The body is a box: opposite faces have equal areas, and the box the scene derives from them
+    //    (hx = sqrt(Ay Az / Ax) / 2, ...) is the 6U platform of ARCHITECTURE 4.1. The scene's fittings (antennas,
+    //    sensors, lens) are placed for this body.
+    const double ax = sat_face_area(TH_PX), ay = sat_face_area(TH_PY), az = sat_face_area(TH_PZ);
+    EXPECT_EQ(sat_face_area(TH_MX), ax);
+    EXPECT_EQ(sat_face_area(TH_MY), ay);
+    EXPECT_EQ(sat_face_area(TH_MZ), az);
+    EXPECT_NEAR(std::sqrt(ay * az / ax), 0.100, 1e-9);
+    EXPECT_NEAR(std::sqrt(ax * az / ay), 0.226, 1e-9);
+    EXPECT_NEAR(std::sqrt(ax * ay / az), 0.366, 1e-9);
+
+    // 2. Every panel is a whole number of Azur 3G30 cells (30.18 cm2, EPS_MODEL 3): the scene draws
+    //    round(area / cell) cells. 16 on +X, 8 on +Y and -Y, 12 on the deployable string.
+    const double cell = 30.18e-4;
+    const int expected[PANEL_COUNT] = {16, 8, 8, 12};
+    for (int i = 0; i < PANEL_COUNT; ++i) {
+        const double n = sat_panel_area(i) / cell;
+        EXPECT_NEAR(n, std::round(n), 1e-9) << "panel " << i;
+        EXPECT_EQ(std::lround(n), expected[i]) << "panel " << i;
+    }
+    EXPECT_EQ(std::lround(sat_panel_area(PANEL_DEP) / cell) % 2, 0);  // two equal wings
+
+    // 3. Normals are unit vectors along a body axis; the body panels sit on +X, +Y, -Y, the wings face +Z (the
+    //    Sun-pointing axis).
+    const double normals[PANEL_COUNT][3] = {{1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}};
+    for (int i = 0; i < PANEL_COUNT; ++i)
+        for (int k = 0; k < 3; ++k) EXPECT_EQ(sat_panel_normal(i, k), normals[i][k]) << "panel " << i << " axis " << k;
 }
 
 TEST(WebApi, SceneInputsArePhysical) {

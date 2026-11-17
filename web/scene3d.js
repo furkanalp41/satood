@@ -9,14 +9,15 @@
    Dünya'nın yarıçapı 6371 km, uydu 0,37 m: tek sahnede kayan nokta duyarlığı yetmez. Önce A çizilir, derinlik
    tamponu temizlenir, aynı bakış yönüyle B çizilir.
 
-   Uydu geometrisi modellerdeki sayılardan gelir: gövde 0,100 × 0,226 × 0,366 m (ısıl modelin yüz alanları),
-   hücreler +X, ±Y yüzlerinde ve +Z ucundaki iki açılır kanatta (EPS panel alanları ve normalleri), kamera −Z'de
-   (ADCS boresight), güneşe çevrilen eksen +Z. */
+   Uydu geometrisi kopya sayılardan değil simülatörün kendisinden gelir (opts.geometry; app.js bunu WASM
+   arayüzünden okur): gövde kutusu ısıl modelin yüz alanlarından türetilir (0,100 × 0,226 × 0,366 m), her paneldeki
+   hücre sayısı EPS'in aktif hücre alanından (16 / 8 / 8 / 2 × 6 adet 30,18 cm² hücre), panelin yüzü EPS'in panel
+   normalinden. Kamera −Z'de (ADCS boresight), güneşe çevrilen eksen +Z. Antenlerin, sensörlerin ve merceğin yeri
+   modellerde yoktur; 6U gövdeye göre elle yerleştirildi. Bu varsayımları tests/cpp/test_web_api.cc sınar. */
 "use strict";
 window.SatScene = (() => {
   const R_E = 6.371; // Mm
   const OMEGA_E = 7.2921159e-5; // rad/s
-  const HX = 0.05, HY = 0.113, HZ = 0.183; // gövde yarı boyutları (m)
   const T_LO = -30, T_HI = 50; // ısıl görünümün sabit ölçeği (°C)
   // Sıralı (tek yönlü, açıklığı tekdüze artan) ısıl renk rampası; koyu sahnede en soğuk uç da seçilebilsin diye
   // siyahtan değil koyu mordan başlar.
@@ -104,6 +105,11 @@ window.SatScene = (() => {
   function create(canvas, opts) {
     const T = window.THREE;
     if (!T) return null;
+    const geo = opts.geometry; // { faceArea[6] (m², +X −X +Y −Y +Z −Z), panels[4]: { area (m²), normal[3] } }
+    if (!geo || !geo.faceArea || geo.faceArea.length < 6 || !geo.panels || geo.panels.length < 4) {
+      console.warn("SatScene: uydu geometrisi verilmedi (opts.geometry)");
+      return null;
+    }
     // Önce yalın bir deneme: WebGL2 yoksa three.js'i hiç çağırma (konsola hata basmasın), sayfa sahnesiz çalışsın.
     {
       const probe = document.createElement("canvas").getContext("webgl2");
@@ -120,6 +126,12 @@ window.SatScene = (() => {
     }
     const assets = opts.assets || "assets/";
     const labelLayer = opts.labelLayer;
+    // Gövde yarı boyutları (m), yüz alanlarından: Ax = 4·HY·HZ, Ay = 4·HX·HZ, Az = 4·HX·HY.
+    const HX = Math.sqrt((geo.faceArea[2] * geo.faceArea[4]) / geo.faceArea[0]) / 2;
+    const HY = Math.sqrt((geo.faceArea[0] * geo.faceArea[4]) / geo.faceArea[2]) / 2;
+    const HZ = Math.sqrt((geo.faceArea[0] * geo.faceArea[2]) / geo.faceArea[4]) / 2;
+    if (Math.abs(HX - 0.05) + Math.abs(HY - 0.113) + Math.abs(HZ - 0.183) > 1.5e-3)
+      console.warn("SatScene: gövde 6U başvuru gövdesinden farklı; elle yerleştirilen donanım (anten, sensör, mercek) gözden geçirilmeli");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.autoClear = false;
@@ -324,19 +336,12 @@ window.SatScene = (() => {
         u.m.needsUpdate = true;
       }
     });
-    // güneş hücreleri: tek hücrelik kesintisiz karo, her panelde hücre sayısı kadar yinelenir (aralıklar karo kenarında)
-    const cellUsers = [];
-    const cellMat = (cols, rows) => {
-      const m = new T.MeshPhysicalMaterial({ color: 0x141c4a, metalness: 0.0, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.12 });
-      cellUsers.push({ m, cols, rows });
-      return m;
-    };
+    // güneş hücreleri: tek hücrelik kesintisiz karo (aralıklar karo kenarında). Hücre levhalarının UV'si hücre
+    // sayısıyla ölçeklenir (aşağıda cellSheet), bu yüzden tek malzeme bütün panellere yeter.
+    const mCells = new T.MeshPhysicalMaterial({ color: 0x141c4a, metalness: 0.0, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.12 });
     load("solar_cell.jpg", true, (tex) => {
-      for (const u of cellUsers) {
-        const t = tex.clone();
-        t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(u.cols, u.rows); t.needsUpdate = true;
-        u.m.map = t; u.m.color.setRGB(1.9, 2.0, 2.5); u.m.needsUpdate = true; // doku koyu lacivert; güneşte mavi okunması için çarpan
-      }
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      mCells.map = tex; mCells.color.setRGB(1.9, 2.0, 2.5); mCells.needsUpdate = true; // doku koyu lacivert; güneşte mavi okunması için çarpan
     });
 
     // ---- geometri
@@ -414,17 +419,64 @@ window.SatScene = (() => {
       screw(sx * (HX + 0.0013), sy * (HY - 0.003), k * 0.04, sx > 0 ? "+x" : "-x");
       screw(sx * (HX - 0.003), sy * (HY + 0.0013), k * 0.04 + 0.02 * (Math.abs(k) < 4), sy > 0 ? "+y" : "-y");
     }
-    // +X: gövde paneli (0,048 m² hücre) + güneş sensörü; hücrelerin altında kenarı görünen siyah alt katman
-    box(skin, 0.0008, 0.2, 0.262, HX + 0.0004, 0, 0.042, mSubstrate);
-    box(skin, 0.0016, 0.196, 0.246, HX + 0.0008, 0, 0.045, cellMat(4, 6));
-    for (const sy of [-1, 1]) for (const zz of [-0.084, 0.045, 0.168]) screw(HX + 0.0009, sy * 0.0992, zz, "+x", 0.0012);
-    box(skin, 0.003, 0.022, 0.022, HX + 0.0015, 0.06, -0.135, mBlack);
-    box(skin, 0.0034, 0.012, 0.012, HX + 0.0017, 0.06, -0.135, mGlass);
-    // ±Y: gövde panelleri (0,024 m² hücre)
-    for (const s of [-1, 1]) {
-      box(skin, 0.089, 0.0008, 0.3, 0, s * (HY + 0.0004), 0.028, mSubstrate);
-      box(skin, 0.085, 0.0016, 0.284, 0, s * (HY + 0.0008), 0.03, cellMat(2, 7));
-      for (const sx of [-1, 1]) screw(sx * 0.0425, s * (HY + 0.0009), -0.117, s > 0 ? "+y" : "-y", 0.0012);
+    // ---- güneş panelleri: yüzü ve hücre sayısı simülatörün panel normalinden ve aktif hücre alanından
+    // Hücre: Azur 3G30C, 4 × 8 cm, 30,18 cm² (EPS_MODEL §3). Adım = hücre + aralık; karo bir adımı kaplar.
+    const CELL_AREA = 30.18e-4, PITCH_W = 0.0405, PITCH_L = 0.0805;
+    const RAIL_IN = 0.00725; // rayın iç kenarı yüz kenarından bu kadar içeride
+    const AXES = [V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1)], half = [HX, HY, HZ];
+    const cellCount = (area) => Math.round(area / CELL_AREA);
+    const axisOf = (n) => {
+      const a = [0, 1, 2].reduce((m, k) => (Math.abs(n[k]) > Math.abs(n[m]) ? k : m), 0);
+      return { a, sign: n[a] < 0 ? -1 : 1 };
+    };
+    // n hücre, `across` genişliğine sığan en çok sütunla ve yarım satır kalmayacak biçimde dizilir
+    const layout = (n, across) => {
+      let cols = Math.max(1, Math.floor(across / PITCH_W));
+      while (cols > 1 && n % cols) cols--;
+      return { cols, rows: n / cols };
+    };
+    // Hücre levhası: merkezi c (yüzeyde), hücrelerin uzun kenarı `up` boyunca; altında kenarı görünen siyah alt
+    // katman, köşelerinde vida. UV hücre sayısıyla ölçeklenir: karo başına bir hücre.
+    const cellSheet = (c, up, normal, cols, rows, margin = 0.003) => {
+      const right = V3().crossVectors(up, normal);
+      const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, normal));
+      const w = cols * PITCH_W, l = rows * PITCH_L;
+      const sub = shadowed(new T.Mesh(new T.BoxGeometry(w + 2 * margin, l + 2 * margin, 0.0012), mSubstrate));
+      sub.quaternion.copy(q);
+      sub.position.copy(c).addScaledVector(normal, 0.0006);
+      const g = new T.PlaneGeometry(w, l), uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * cols, uv.getY(k) * rows);
+      const sheet = shadowed(new T.Mesh(g, mCells));
+      sheet.quaternion.copy(q);
+      sheet.position.copy(c).addScaledVector(normal, 0.00135);
+      skin.add(sub, sheet);
+      const { a, sign } = axisOf(normal.toArray());
+      for (const sr of [-1, 1]) for (const su of [-1, 1]) {
+        const v = c.clone().addScaledVector(right, sr * (w / 2 + margin / 2)).addScaledVector(up, su * (l / 2 + margin / 2))
+          .addScaledVector(normal, 0.0013);
+        screw(v.x, v.y, v.z, (sign > 0 ? "+" : "-") + "xyz"[a], 0.0011);
+      }
+      return { w, l };
+    };
+    // gövdeye yapışık paneller (arayüz sırası: +X, +Y, −Y): yüzün ray arasında kalan bölümüne, üst kenara yaslı
+    let zUnderPanel = -HZ + RAIL_IN; // +X panelinin alt kenarı: güneş sensörü altındaki şeride yerleşir
+    geo.panels.slice(0, 3).forEach((panel, i) => {
+      const { a, sign } = axisOf(panel.normal);
+      if (a === 2) { console.warn(`SatScene: panel ${i} uç yüzde; gövde paneli olarak çizilemedi`); return; }
+      const n = cellCount(panel.area), { cols, rows } = layout(n, 2 * (half[1 - a] - RAIL_IN));
+      const l = rows * PITCH_L, room = 2 * (HZ - RAIL_IN);
+      if (l + 0.006 > room) console.warn(`SatScene: panel ${i} (${n} hücre) yüze sığmıyor`);
+      const zc = HZ - RAIL_IN - 0.0035 - l / 2;
+      const normal = AXES[a].clone().multiplyScalar(sign), c = normal.clone().multiplyScalar(half[a]);
+      c.z = zc;
+      cellSheet(c, AXES[2], normal, cols, rows);
+      if (i === 0) zUnderPanel = zc - l / 2 - 0.003;
+    });
+    // +X: güneş sensörü, panelin altındaki şeritte
+    {
+      const zs = (zUnderPanel - HZ + RAIL_IN) / 2;
+      box(skin, 0.003, 0.018, 0.018, HX + 0.0015, 0.06, zs, mBlack);
+      box(skin, 0.0034, 0.01, 0.01, HX + 0.0017, 0.06, zs, mGlass);
     }
     // −X: radyatör (beyaz), altında yalıtım, yıldız izleyici
     box(skin, 0.0012, 0.2, 0.2, -HX - 0.0006, 0, 0.07, mRad);
@@ -482,26 +534,32 @@ window.SatScene = (() => {
     // UHF şerit antenler (−Z ucunda, ±Y'ye açılır)
     tape(0.17, 0.034, HY, -HZ + 0.006, 1, -0.012);
     tape(0.17, -0.034, -HY, -HZ + 0.006, -1, -0.012);
-    // açılır kanatlar: +Z ucunda menteşeli, hücreler +Z'ye bakar (toplam 0,036 m² hücre)
-    // Kanat: kapton kaplı alt katman, üstünde hücre levhası ve kenar bandı; iki menteşe (gövde ve kanat kulağı + pim) ve
-    // gövdeden kanada giden kablo demeti.
-    const wingCells = cellMat(2, 5);
-    for (const s of [-1, 1]) {
-      const yc = s * (HY + 0.008 + 0.112), zt = HZ;
-      box(skin, 0.098, 0.224, 0.0024, 0, yc, zt - 0.0018, mWingBack);
-      box(skin, 0.092, 0.214, 0.0007, 0, yc, zt - 0.0003, [mSubstrate, mSubstrate, mSubstrate, mSubstrate, wingCells, mSubstrate]);
-      for (const sx of [-1, 1]) box(skin, 0.0016, 0.224, 0.0028, sx * 0.0492, yc, zt - 0.0018, mTape);
-      for (const sx of [-1, 1]) for (const yy of [-0.1, 0, 0.1]) screw(sx * 0.0472, yc + yy, zt + 0.0001, "+z", 0.0011);
-      for (const sx of [-1, 1]) {
-        cyl(skin, 0.0032, 0.022, "x", sx * 0.03, s * (HY + 0.004), zt - 0.0018, mSteel);          // pim
-        box(skin, 0.014, 0.007, 0.0045, sx * 0.03, s * (HY - 0.0005), zt - 0.0012, mStruct);      // gövde kulağı
-        box(skin, 0.014, 0.008, 0.0036, sx * 0.03, s * (HY + 0.0105), zt - 0.0018, mStruct);      // kanat kulağı
-        screw(sx * 0.03, s * (HY - 0.0015), zt + 0.0011, "+z", 0.0012);
-        screw(sx * 0.03, s * (HY + 0.0115), zt + 0.0001, "+z", 0.0012);
+    // Açılır kanatlar: +Z ucunda menteşeli iki eşit kanat; hücre sayısı simülatörün açılır dizisinden (arayüzde son
+    // panel), yarısı her kanada. Kanat: kapton kaplı alt katman, üstünde hücre levhası ve kenar bandı; iki menteşe
+    // (gövde ve kanat kulağı + pim) ve gövdeden kanada giden kablo demeti.
+    {
+      const dep = geo.panels[3], nDep = cellCount(dep.area), depAxis = axisOf(dep.normal);
+      if (depAxis.a !== 2 || depAxis.sign < 0 || nDep % 2)
+        console.warn("SatScene: açılır dizi +Z'ye bakan iki eşit kanat olarak çizilir; model bundan farklı");
+      const wingW = 2 * HX - 0.002;
+      const { cols, rows } = layout(Math.round(nDep / 2), wingW - 0.012);
+      const wingL = rows * PITCH_L + 0.012;
+      for (const s of [-1, 1]) {
+        const yc = s * (HY + 0.008 + wingL / 2), zt = HZ;
+        box(skin, wingW, wingL, 0.0024, 0, yc, zt - 0.0018, mWingBack);
+        cellSheet(V3(0, yc, zt - 0.0006), V3(0, s, 0), AXES[2], cols, rows);
+        for (const sx of [-1, 1]) box(skin, 0.0016, wingL, 0.0028, sx * (wingW / 2 + 0.0002), yc, zt - 0.0018, mTape);
+        for (const sx of [-1, 1]) {
+          cyl(skin, 0.0032, 0.022, "x", sx * 0.03, s * (HY + 0.004), zt - 0.0018, mSteel);          // pim
+          box(skin, 0.014, 0.007, 0.0045, sx * 0.03, s * (HY - 0.0005), zt - 0.0012, mStruct);      // gövde kulağı
+          box(skin, 0.014, 0.008, 0.0036, sx * 0.03, s * (HY + 0.0105), zt - 0.0018, mStruct);      // kanat kulağı
+          screw(sx * 0.03, s * (HY - 0.0015), zt + 0.0011, "+z", 0.0012);
+          screw(sx * 0.03, s * (HY + 0.0115), zt + 0.0001, "+z", 0.0012);
+        }
+        const curve = new T.CatmullRomCurve3([V3(0.004, s * (HY - 0.012), zt + 0.0015), V3(0.004, s * (HY + 0.002), zt + 0.0055),
+          V3(0.004, s * (HY + 0.014), zt + 0.0022), V3(0.004, s * (HY + 0.022), zt + 0.0008)]);
+        skin.add(shadowed(new T.Mesh(new T.TubeGeometry(curve, 16, 0.0011, 8), mBlack)));
       }
-      const curve = new T.CatmullRomCurve3([V3(0.004, s * (HY - 0.012), zt + 0.0015), V3(0.004, s * (HY + 0.002), zt + 0.0055),
-        V3(0.004, s * (HY + 0.014), zt + 0.0022), V3(0.004, s * (HY + 0.022), zt + 0.0008)]);
-      skin.add(shadowed(new T.Mesh(new T.TubeGeometry(curve, 16, 0.0011, 8), mBlack)));
     }
     // vidalar: hepsi tek örnekli çizimle
     {

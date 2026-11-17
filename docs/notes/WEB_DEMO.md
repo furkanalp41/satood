@@ -49,7 +49,8 @@ hesaplanma sırasını belirlemez (GCC sağdan sola, Clang soldan sağa). Aynı 
   arızası bu anda, yani güneşteyken girer ve 7 dakika izlenir. Böylece `#gyro` ve `#sun` açıklamalarındaki
   davranışı gösterir (ilk sürümde arıza tutulmanın içine düşüyordu).
 - **Telemetri çerçevesi:** 50 kanalın anlık değerleri, birimleri ve nominal aralıkları (aralık dışı değer işaretlenir).
-- Denetimler: hız (1×–1200×), yerel düğüm saati (β açısı; 06:00'da tutulma yok), tohum.
+- Denetimler: hız (1×–1200×), yerel düğüm saati (β açısı), tohum. Tutulmasız seçenek 18:00'dir (β = +74°): başlangıç tarihi 2027-01-01'de güneşin
+  dik açıklığı −23° olduğu için 06:00 yörüngesi β = −60°'de kalır ve %24 tutulma görür (T1A, PR #76).
 
 ### Üç boyutlu sahne (`web/scene3d.js`, three.js r160)
 
@@ -67,9 +68,13 @@ kuaterniyon küresel) ve çizer.
 | Görüntüleme konisi ve yer izi | `pl.state` = çekim; yön gövde −Z (kamera ekseni) |
 | Verici halkaları | `com.tx_on` |
 
-Uydu modeli modellerdeki sayılarla kuruldu: gövde 0,100 × 0,226 × 0,366 m (ısıl modelin yüz alanları), hücre alanları
-+X'te 0,048, ±Y'de 0,024, iki kanatta toplam 0,036 m² (EPS panel alanları ve normalleri), kamera −Z, güneşe çevrilen
-eksen +Z (ADCS FSW). **Simüle edilmeyen, yalnız görsel olanlar:** Dünya'nın bulut ve yüzey dokusu, antenlerin,
+Uydu geometrisi sahnede kopya sayı olarak durmaz, çalışma anında simülatörden okunur (`sat_face_area`,
+`sat_panel_area`, `sat_panel_normal`; PR #74 incelemesi): gövde kutusu ısıl modelin yüz alanlarından türetilir
+(0,100 × 0,226 × 0,366 m), her paneldeki hücre sayısı EPS'in aktif hücre alanının 30,18 cm²'lik hücreye bölümüdür
+(+X'te 16, ±Y'de 8'er, iki kanatta 6'şar; hücreler 4 × 8 cm çizilir), panelin yüzü EPS'in panel normalidir. Kamera
+−Z, güneşe çevrilen eksen +Z (ADCS FSW). Sahnenin dayandığı varsayımları (kutu gövde, tam sayıda hücre, eksene
+paralel normaller, iki eşit kanat) `WebApi.SceneGeometryComesFromTheModels` sınar; model değişip bu varsayımlar
+bozulursa test kırılır, sahne de konsola uyarı yazar. **Simüle edilmeyen, yalnız görsel olanlar:** Dünya'nın bulut ve yüzey dokusu, antenlerin,
 yıldız izleyicinin ve sensörlerin gövdedeki yeri, iç düğümlerin kutu biçimleri, koninin açısı ve halkaların biçimi.
 Yer istasyonu geçişleri simülatörde zaman çizelgesidir; belirli bir yer konumu olmadığı için sahnede istasyon yok.
 
@@ -108,7 +113,8 @@ başlar, görünmezken durur, hareket azaltma tercihinde hiç yüklenmez (poster
 ### Doğrulama
 
 - `tests/cpp/test_web_api.cc` (CI, Emscripten'siz): C arayüzü yerel derlenir; sayfanın kullandığı kanal ve alan
-  adları, sahne girdilerinin fizikselliği, iki yörüngelik duman ölçütleri, tanıtım arızaları.
+  adları, sahnenin kurulduğu geometri (yukarıda), sahne girdilerinin fizikselliği, iki yörüngelik duman ölçütleri,
+  tanıtım arızaları.
 - `web/test/page_check.cjs` (yerel, başsız Chrome): WebGL'siz, WebGL'li ve tek dosyalık sayfada; üç görünüm, ısıl
   görünüm, yön okları, sürükleme, telefon genişliği, konsol hatası yok.
 

@@ -19,7 +19,7 @@ imajını kullanır; three.js'i (r160) sağlama toplamını doğrulayarak indiri
 | `src/satood_wasm.cc` | C arayüzü: adım atma, satır tamponu, kanal üst verisi, tanıtım arıza enjektörü |
 | `build.sh` | Emscripten derlemesi (tek dosya; wasm ikilisi JS'in içinde) |
 | `index.html`, `app.css`, `app.js` | sayfa: üç boyutlu sahne ve denetimleri, durum şeridi, grafikler, arıza formu, telemetri tablosu |
-| `scene3d.js` | üç boyutlu sahne (three.js): Dünya, atmosfer, yıldızlar, Güneş ve modellerdeki ölçülerle kurulan uydu |
+| `scene3d.js` | üç boyutlu sahne (three.js): Dünya, atmosfer, yıldızlar, Güneş ve ölçülerini simülatörden okuyan uydu |
 | `assets/` | görsel varlıklar: Dünya dokuları, bulut haritası, gök, uydu yüzey dokuları, kapak videosu, arka planlar (kaynaklar: WEB_DEMO.md) |
 | `fetch_three.sh` | three.js'i sürümü ve özeti sabit olarak `dist/` altına indirir |
 | `make_page.py` | stil ve betikleri gömülü tek dosyalık sayfa (`dist/page.html`) |
