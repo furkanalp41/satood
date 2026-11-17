@@ -34,7 +34,7 @@ Her gereksinimin doğrulama yöntemi: **T** test, **A** analiz, **İ** inceleme,
 | FI-04 | Sensör arızası FSW'den önce uygulanır (kapalı çevrim yayılım). | Z | T |
 | FI-05 | Her telemetri satırı için kök-neden etiketi; koşu başına olay listesi. | Z | T |
 | FI-06 | Şiddet, kanal `sigma_ref` cinsinden normalize. | Z | İ |
-| FI-07 | `severity = 0` arıza ⇒ nominal koşuyla bit-aynı telemetri (enjektörün yan etkisizliği). | Z | T |
+| FI-07 | `severity = 0` arıza ⇒ nominal koşuyla bit-aynı telemetri (enjektörün yan etkisizliği). Şiddeti çarpan olan ailede (`rw_friction`) nötr değer 1'dir. | Z | T |
 | FI-08 | Koşu başına çoklu eşzamanlı arıza. | E | T |
 
 ## 3. Fonksiyonel — Veri kümesi (DS)
