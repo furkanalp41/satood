@@ -634,20 +634,31 @@ TEST(FaultInjectorSystem, EverySensorFamilyStartsInTheOnsetRowAndIsLabelledInThe
 // Closed loop (FI-04): the fault is applied before the flight software, so it propagates.
 
 TEST(FaultInjectorSystem, GyroBiasTurnsTheSpacecraftAndReachesMostChannels) {
-    // A 10 sigma gyro bias (2e-3 rad/s) for ten minutes in sunlight. The estimator integrates the biased rate,
-    // the controller follows the wrong attitude: the TRUE pointing error grows by about ten degrees, the wheels
-    // and torquers work against it, and through attitude the panel currents, temperatures and loads change too.
+    // A 10 sigma gyro bias (2e-3 rad/s) from t = 1000 s to 1600 s. Both effects go through the estimator:
+    //  1. Onset in sunlight. The estimator integrates the biased rate and the controller follows the wrong
+    //     attitude: the TRUE pointing error rises by about 2.5 deg within a minute. With the Sun sensor valid the
+    //     estimator learns the bias, and four minutes after the onset the error is back within half a degree.
+    //  2. End of the fault in eclipse (the eclipse starts at 1356 s). The learned bias is now wrong and cannot
+    //     be unlearned without the Sun sensor: the error grows to about ten degrees in the next five minutes.
+    // So a ten-minute sensor fault leaves a larger and longer trace when it ends than when it starts. Through
+    // attitude the wheels, torquers, panel currents, temperatures and loads change too.
     for (unsigned long long seed : seeds()) {
         const FaultSpec s = spec(FF_BIAS, CH_ADCS_GYRO_X, 1000.0, 1600.0, 10.0);
         const std::vector<Row> ref = run({}, 1900.0, seed), rows = run({s}, 1900.0, seed);
-        double worst = 0.0, wheel = 0.0;
+        double onset_peak = 0.0, learned = 0.0, after_end = 0.0, wheel = 0.0;
         for (size_t k = 1000; k < rows.size(); ++k) {
-            worst = std::max(worst, rows[k].true_err - ref[k].true_err);
+            const double d = rows[k].true_err - ref[k].true_err;
+            if (rows[k].t <= 1120.0) onset_peak = std::max(onset_peak, d);
+            if (rows[k].t >= 1240.0 && rows[k].t < 1356.0) learned = std::max(learned, std::fabs(d));
+            if (rows[k].t >= 1600.0) after_end = std::max(after_end, d);
             wheel = std::max(wheel, std::fabs(rows[k].ch[CH_ADCS_RW1_SPEED] - ref[k].ch[CH_ADCS_RW1_SPEED]));
         }
-        EXPECT_GT(worst, 5.0) << "seed " << seed;    // deg (measured: 9.7 ... 10.2 over seeds 1 ... 20)
-        EXPECT_LT(worst, 20.0) << "seed " << seed;
-        EXPECT_GT(wheel, 5.0) << "seed " << seed;    // rad/s
+        EXPECT_GT(onset_peak, 1.5) << "seed " << seed;   // deg (measured 2.5 for seed 1)
+        EXPECT_LT(onset_peak, 5.0) << "seed " << seed;
+        EXPECT_LT(learned, 0.5) << "seed " << seed;      // the bias has been learned
+        EXPECT_GT(after_end, 5.0) << "seed " << seed;    // deg (measured about 10)
+        EXPECT_LT(after_end, 20.0) << "seed " << seed;
+        EXPECT_GT(wheel, 5.0) << "seed " << seed;        // rad/s
         EXPECT_GE(channels_differing(rows, ref, 1000.0, 1900.0), 30) << "seed " << seed;  // of 50
         EXPECT_EQ(channels_differing(rows, ref, 0.0, 1000.0), 0) << "seed " << seed;
     }

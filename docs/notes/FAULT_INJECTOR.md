@@ -110,9 +110,15 @@ tohum 1 … 20'de geçiyor):
 
 | Arıza | Etki |
 |---|---|
-| gyro X bias 10σ (2·10⁻³ rad/s), güneşte 600 s | gerçek yönelim hatası ≈ +10°; teker hızı ≥ 15 rad/s değişir; 50 kanalın 40'ı değişir |
+| gyro X bias 10σ (2·10⁻³ rad/s), 1000–1600 s | başlangıçta (güneşte) gerçek yönelim hatası bir dakikada ≈ +2,5°, dört dakikada yeniden < 0,5° (kestirici sapmayı öğrenir); arıza tutulmada bitince hata beş dakikada ≈ +10°'ye çıkar; teker hızı ≥ 15 rad/s, 50 kanalın 40'ı değişir |
 | batarya akımı drift 4σ/600 s, 2200 s | SoC tahmini gerçekten `s·σ·T²/(2·600·C)` = %0,86 ayrılır (%1 içinde tutuyor); **gerçek SoC bit-aynı** |
 | batarya termistörü bias +50 °C | okuma 45 °C sınırını geçer; 60 s sonra SAFE, faydalı yük kapanır; gerçek batarya < 30 °C |
+
+**Gyro bias neden bitince daha çok iz bırakıyor?** Kestirici gyro sapmasını yalnız güneş sensörü geçerliyken
+öğrenir (ADCS_FSW). Arıza güneşte başlayınca sapma bir iki dakikada öğrenilir ve yönelim düzelir. Aynı arıza
+tutulmada biterse öğrenilmiş düzeltme artık yanlıştır ve güneş görünene kadar geri alınamaz; yönelim o süre boyunca
+kayar. Kapalı çevrim, kalıcı bir sensör arızasını telemetride geçici bir ize çevirebildiği gibi, arızanın *bitişini*
+de ayrı bir olaya çevirebilir. Tespit gecikmesi ve olay sınırları yorumlanırken (T31, T45) bu hesaba katılmalı.
 
 ## 4. Bileşen aileleri (P20)
 
