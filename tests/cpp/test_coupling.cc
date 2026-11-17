@@ -157,8 +157,12 @@ TEST(Coupling, OrbitToThermal_EclipseRemovesSolarHeatAndCoolsTheSunFace) {
     double t_in, t_out;
     first_eclipse(rows, t_in, t_out);
     for (const Row& r : rows) {
-        if (r.eclipse == 1.0) ASSERT_EQ(r.q_solar_total, 0.0) << r.t;
-        if (r.eclipse == 0.0 && r.t > 120.0) ASSERT_GT(r.q_solar_total, 1.0) << r.t;
+        if (r.eclipse == 1.0) {
+            ASSERT_EQ(r.q_solar_total, 0.0) << r.t;
+        }
+        if (r.eclipse == 0.0 && r.t > 120.0) {
+            ASSERT_GT(r.q_solar_total, 1.0) << r.t;
+        }
     }
     // +Z faces the Sun in Sun pointing: it cools through the eclipse and warms back up afterwards.
     const double at_entry = rows[static_cast<size_t>(t_in)].temp[TH_PZ];
