@@ -234,10 +234,14 @@ yerine bu yol seçildi: model değişmiyor, yalnız kanal aralığının fizikse
 ortalama iletişim, ısıtıcı EPS üzerinden. β = −17,4° (LTAN 10:30), 22 yörünge, son 2 yörünge; telemetriden 60 s
 hareketli ortalama (sensör gürültüsü 0,1–0,2 K); `notebooks/T1A_nominal_sanity.ipynb` §6, `satood.vv.thermal_table`:
 
-| β | +X | −X | ±Y | +Z | −Z | batarya | OBC | faydalı yük | RW | ısıtıcı görev oranı |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 17,4° (bağlaşık) | −11,7 … −0,5 | −7,7 … 4,5 | −11,2 … 4,6 | −10,9 … 15,0 | −8,4 … 1,4 | 5,0 … 9,9 | −1,0 … 4,2 | −4,1 … −0,2 | 0,0 … 3,7 | %73 |
-| 17,4° (tek başına, yukarıda) | −12,2 … 3,1 | −7,4 … 5,7 | −11,1 … 6,2 | −11,0 … 16,1 | −8,2 … 3,1 | 5,0 … 10,0 | 0,4 … 6,4 | −3,6 … 0,9 | 0,6 … 4,7 | %61 |
+| | +X | −X | +Y | −Y | +Z | −Z | batarya | OBC | faydalı yük | RW | ısıtıcı görev oranı |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| bağlaşık, β = −17,4° | −11,7 … −0,5 | −7,7 … 4,5 | −11,2 … 4,6 | −9,2 … 1,1 | −10,9 … 15,0 | −8,4 … 1,4 | 5,0 … 9,9 | −1,0 … 4,2 | −4,1 … −0,2 | 0,0 … 3,7 | %73 |
+| tek başına (yukarıda), β = +17,4° | −12,2 … 3,1 | −7,4 … 5,7 | −9,1 … 2,4 | −11,1 … 6,2 | −11,0 … 16,1 | −8,2 … 3,1 | 5,0 … 10,0 | 0,4 … 6,4 | −3,6 … 0,9 | 0,6 … 4,7 | %61 |
+
+±Y ayrı: β ≠ 0 iken iki yüz simetrik değil (#76 incelemesi). Tek başına düzenek (`test_thermal.cc` `orbit_geometry`)
+β'yı pozitif aldığı, gerçek yörünge ise β = −17,4° olduğu için +Y ile −Y'nin rolleri iki satırda yer değiştiriyor
+(aynalanma); yukarıdaki tek başına tablonun "±Y" sütunu iki yüzün birleşik aralığıdır.
 
 Bağlaşık sistem iç düğümlerde ~1–2 K soğuk, ısıtıcı daha çok çalışıyor (ortalama ~2,2 W); fark beklenen yönde: OBC
 düğümüne giden ısı ortalamada 2 W'tan az. Kanal alt sınırlarına pay hâlâ ≥ 5 K (OBC −10 °C'ye 9 K, RW 10 K, faydalı

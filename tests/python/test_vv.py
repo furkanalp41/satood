@@ -48,14 +48,28 @@ def test_each_check_catches_its_violation(host_run):
         df.loc[rows, channel] = value
         return failing(df)
 
-    assert "tutulmada eps.sa_dep_current ≈ 0" in broken("eps.sa_dep_current", dark, 0.5)
+    imaging = (host_run["pl.state"] == 2).to_numpy()
+    for panel in ["sa_px", "sa_py", "sa_my", "sa_dep"]:
+        assert f"tutulmada eps.{panel}_current ≈ 0" in broken(f"eps.{panel}_current", dark, 0.5)
+    assert "SoC tahmini aralıkta" in broken("eps.batt_soc_est", one_row(4000.0), 0.2)
+    assert "görüntülemede faydalı yük akımı ↑" in broken("eps.payload_current", imaging, 0.06)
     assert "nominalde SAFE yok" in broken("fsw.mode", one_row(5000.0), 2)
     assert "görüntüleme yalnız güneşte" in broken("pl.state", dark, 2)
     assert "bus gerilimi > 6,6 V (FSW limiti)" in broken("eps.bus_voltage", one_row(4000.0), 6.5)
-    assert "ısıtıcı görev oranı (0, 1)" in broken("th.heater_on", everywhere, 1.0)
+    assert "ısıtıcı doymamış" in broken("th.heater_on", everywhere, 1.0)
     assert "bütün kanallar aralıkta (ısınma sonrası)" in broken("th.t_obc", one_row(3000.0), -20.0)
     assert "tutulma oranı (sun_valid)" in broken("adcs.sun_valid", everywhere, 1.0)
     assert "geçiş sonunda tampon boş" in broken("pl.buffer_fill", everywhere, 0.2)
+
+
+def test_every_check_has_a_violation_test(host_run):
+    # The list above must cover every check sanity_checks() returns (Furkan's #76 review, note 3).
+    import inspect
+    source = inspect.getsource(test_each_check_catches_its_violation)
+    names = {c.name for c in vv.sanity_checks(host_run)}
+    covered = {n for n in names if f'"{n}"' in source} | {
+        f"tutulmada eps.{p}_current ≈ 0" for p in ["sa_px", "sa_py", "sa_my", "sa_dep"]}
+    assert names <= covered, names - covered
 
 
 def test_thermal_table_smooths_sensor_noise():

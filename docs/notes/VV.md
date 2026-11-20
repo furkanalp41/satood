@@ -56,8 +56,9 @@ koparan mutasyon hiçbir testi kırmıyor, ikisini birden koparan kırıyor. Oku
 `satood.vv.sanity_checks` 13 kontrol (tohum 1, iki yörünge, 2026-11-16, hepsi geçiyor): tutulma oranı 0,370
 (analitik silindirik 0,372); tutulmada panel akımları < 2σ_ref; SoC 0,800 … 0,991; SAFE yok; bus ≥ 7,9 V (FSW
 eşiği 6,6 V); görüntüleme 600 s, hepsi güneşte; görüntülemede faydalı yük akımı 0,61 A (bekleme 0,06 A); iki geçişin
-sonunda tampon boş; ısıtıcı görev oranı %7,7 (iki yörüngede henüz soğuyor); 50 kanalın 50'si aralıkta.
-Her kontrolün kendi ihlalini yakaladığı `tests/python/test_vv.py`'de sınanıyor. Grafikler ve "beklenen / görülen"
+sonunda tampon boş; ısıtıcı doymamış: görev oranı %7,7 (iki yörüngede henüz soğuyor); 50 kanalın 50'si aralıkta.
+13 kontrolün her birinin kendi ihlalini yakaladığı `tests/python/test_vv.py`'de sınanıyor (bir test, listenin bütün
+kontrolleri kapsadığını da denetliyor). Grafikler ve "beklenen / görülen"
 notları: `notebooks/T1A_nominal_sanity.ipynb`.
 
 ## 5. Bu görevde düzeltilenler

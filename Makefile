@@ -90,5 +90,5 @@ web-test: web     ## Web derlemesinin duman testi (Node): görev çizelgesi + ye
 web-serve:        ## Web sürümünü http://127.0.0.1:8791 adresinde sun (önce: make web)
 	python3 -m http.server 8791 --bind 127.0.0.1 --directory web
 
-check: lint test-py test-cpp  ## CI'nın yerel karşılığı
+check: lint test-cpp test-py  ## CI'nın yerel karşılığı (test-py, test-cpp'nin derlediği satood_run'ı kullanır)
 	uv run python scripts/gen_channels.py --check
