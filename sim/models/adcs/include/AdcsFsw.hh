@@ -31,6 +31,8 @@ public:
     // --- controller ---
     double ctrl_wn;                /* (rad/s) closed-loop natural frequency */
     double ctrl_zeta;              /* (--) damping ratio */
+    double ctrl_slew_rate_max;     /* (rad/s) rate limit of large-angle slews: the attitude error fed to the
+                                      PD law is saturated so that it never asks for a faster rotation */
     double dump_gain;              /* (--) momentum dumping gain [1/s] */
     double bdot_gain;              /* (--) B-dot gain [A*m2*s/T] */
     double bdot_window;            /* (s) finite-difference window of the B-dot derivative */
