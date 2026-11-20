@@ -271,6 +271,25 @@ SAT_API double sat_window_end(int passes, int i) {
     return passes ? p.pass_end[i] : p.imaging_end[i];
 }
 
+// ---- geometry of the reference spacecraft (for the 3D scene) ----
+// web/scene3d.js builds the body and the solar panels from these, i.e. from the model parameters themselves, so the
+// drawing cannot drift from what is simulated (PR #74 review). Faces and panels come in interface order; the scene
+// relies on that order, hence the asserts.
+static_assert(PANEL_PX == 0 && PANEL_PY == 1 && PANEL_MY == 2 && PANEL_DEP == 3 && PANEL_COUNT == 4,
+              "web/scene3d.js draws the panels in this order (the last one as two deployable wings)");
+static_assert(TH_PX == 0 && TH_MX == 1 && TH_PY == 2 && TH_MY == 3 && TH_PZ == 4 && TH_MZ == 5 && TH_FACE_COUNT == 6,
+              "web/scene3d.js derives the body box from the face areas in this order");
+SAT_API int sat_panel_count() { return PANEL_COUNT; }
+// Active cell area of a panel (m2).
+SAT_API double sat_panel_area(int i) { return i >= 0 && i < PANEL_COUNT ? sim().sc.eps.p.panel_area[i] : 0.0; }
+// Component `axis` (0..2) of a panel's outward cell normal, body frame.
+SAT_API double sat_panel_normal(int i, int axis) {
+    return i >= 0 && i < PANEL_COUNT && axis >= 0 && axis < 3 ? sim().sc.eps.p.panel_normal_b[i][axis] : 0.0;
+}
+SAT_API int sat_face_count() { return TH_FACE_COUNT; }
+// Outer area of a body face (m2), faces +X, -X, +Y, -Y, +Z, -Z.
+SAT_API double sat_face_area(int f) { return f >= 0 && f < TH_FACE_COUNT ? sim().sc.thermal.p.face_area[f] : 0.0; }
+
 // ---- demo faults ----
 // Sensor fault on a measured channel from t_on to t_off (t_off < 0: until removed). Returns its id, or -1.
 SAT_API int sat_add_sensor_fault(int channel, int kind, double severity, double t_on, double t_off) {

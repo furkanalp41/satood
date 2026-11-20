@@ -1,9 +1,30 @@
 /* SatOOD canlı simülatör — sayfa mantığı.
    Çekirdek: web/dist/satood.js (sim/models + Spacecraft zamanlayıcısı, WebAssembly). Bu dosya yalnız çizer ve
-   denetler: her saniye için bir satır (telemetri çerçevesi + gerçek durum) alır, grafiklere ve görünümlere basar. */
+   denetler: her saniye için bir satır (telemetri çerçevesi + gerçek durum) alır, grafiklere basar ve üç boyutlu
+   sahneye (scene3d.js) verir. Sahne, ardışık iki satır arasında ara değer alarak akıcı hareket eder. */
 "use strict";
 (() => {
   const BASE = typeof window.SATOOD_BASE === "string" ? window.SATOOD_BASE : "dist/";
+  const ASSETS = typeof window.SATOOD_ASSETS === "string" ? window.SATOOD_ASSETS : "assets/";
+  // Görev kontrol teması: sayfa her zaman koyu. Arka plan görsellerinin yolu barındırmaya göre değiştiği için
+  // (assets/ ya da ../assets/) buradan verilir; kapak videosu yalnız görünürken ve hareket azaltma kapalıyken oynar.
+  {
+    const root = document.documentElement;
+    root.dataset.theme = "dark";
+    for (const [name, file] of [["--bg-blueprint", "bg_blueprint.jpg"], ["--bg-mission", "bg_mission.jpg"], ["--hero-poster", "hero_poster.jpg"]])
+      root.style.setProperty(name, `url("${new URL(ASSETS + file, document.baseURI).href}")`);
+    const video = document.getElementById("hero-video");
+    if (video && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Video, sahne kurulduktan sonra başlar: açılışta doku ve gölgelendirici yüküyle yarışmasın (donanım video
+      // çözmenin açık olduğu başsız Chrome'da eşzamanlı açılış WebGL bağlamını düşürüyordu).
+      window.addEventListener("satood:scene-ready", () => {
+        video.src = ASSETS + "hero.mp4";
+        if ("IntersectionObserver" in window)
+          new IntersectionObserver(([e]) => { if (e.isIntersecting) video.play().catch(() => {}); else video.pause(); }).observe(video);
+        else video.play().catch(() => {});
+      }, { once: true });
+    } else if (video) video.hidden = true;
+  }
   const $ = (id) => document.getElementById(id);
   const TR = "tr-TR";
   const fmt = (v, digits = 2) => (Number.isFinite(v) ? v.toLocaleString(TR, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "—");
@@ -14,6 +35,9 @@
   };
   const DEG = 180 / Math.PI;
   const ORBIT_PERIOD = 5670; // s, düğüm aralığı (500 km)
+  // Açılış anı: uydu gündüz yüzünün üstünde, nadire dönmüş ve ilk çekim (500–800 s) yeni başlamış. Senaryo arızaları
+  // bu anda, yani güneşteyken girer; izleme süresi ilk tutulmadan (1356 s) önce biter.
+  const START_T = 510, SCENARIO_WATCH = 420;
 
   // ------------------------------------------------------------------ çekirdeğin yüklenmesi
   function loadScript(src) {
@@ -59,6 +83,14 @@
     const sigma = fn("sat_channel_sigma", "number", ["number"]);
     api.channels = Array.from({ length: count }, (_, c) => ({ name: name(c), unit: unit(c), lo: lo(c), hi: hi(c), sigma: sigma(c) }));
     api.index = Object.fromEntries(api.channels.map((c, i) => [c.name, i]));
+    // Uydu geometrisi model parametrelerinden: üç boyutlu sahne gövdeyi ve panelleri bunlardan kurar.
+    const faceArea = fn("sat_face_area", "number", ["number"]);
+    const panelArea = fn("sat_panel_area", "number", ["number"]);
+    const panelNormal = fn("sat_panel_normal", "number", ["number", "number"]);
+    api.geometry = {
+      faceArea: Array.from({ length: fn("sat_face_count", "number")() }, (_, f) => faceArea(f)),
+      panels: Array.from({ length: fn("sat_panel_count", "number")() }, (_, i) => ({ area: panelArea(i), normal: [0, 1, 2].map((k) => panelNormal(i, k)) })),
+    };
     return api;
   }
 
@@ -70,7 +102,6 @@
   let windowSec = 5700, activeTab = "adcs";
   let hover = null; // { i } geçmiş indeksi
   let dirty = true;
-  const eclipseBins = new Uint8Array(360); // 0 bilinmiyor, 1 güneş, 2 tutulma
   const activeFaults = []; // { ids, text, t0 }
 
   const ch = (name) => O.channels + api.index[name];
@@ -87,7 +118,6 @@
     }
     const base = api.rows() >> 3;
     hist.set(mod.HEAPF64.subarray(base, base + n * RS), len * RS);
-    for (let k = 0; k < n; k++) markEclipse(len + k);
     len += n;
     dirty = true;
   }
@@ -104,39 +134,12 @@
     api.reset();
     len = 0;
     hover = null;
-    eclipseBins.fill(0);
     activeFaults.length = 0;
     renderFaultList();
     api.step(0);
     pushRows(1);
-    advance(1500); // sayfa dolu açılsın: ilk dönüş ve ilk görüntüleme penceresi görünür
+    advance(START_T); // ilk dönüş geçmişte, uydu güneşte ve çekimde
     acc = 0;
-  }
-
-  // ------------------------------------------------------------------ küçük vektör yardımcıları
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const norm = (a) => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
-  const vec = (i, off) => [at(i, off), at(i, off + 1), at(i, off + 2)];
-  // q (skaler önce) gövde -> eylemsiz: v_i = q ⊗ v_b ⊗ q*
-  function toInertial(q, v) {
-    const [w, x, y, z] = q;
-    const t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
-    return [v[0] + w * t[0] + (y * t[2] - z * t[1]), v[1] + w * t[1] + (z * t[0] - x * t[2]), v[2] + w * t[2] + (x * t[1] - y * t[0])];
-  }
-  // Yörünge düzlemi tabanı: n̂ çıkan düğüm, ĥ normal, m̂ = ĥ × n̂.
-  function orbitBasis(i) {
-    const r = vec(i, O.r_eci), v = vec(i, O.v_eci);
-    const h = norm(cross(r, v));
-    let n = cross([0, 0, 1], h);
-    n = Math.hypot(...n) > 1e-9 ? norm(n) : [1, 0, 0];
-    return { r, v, h, n, m: cross(h, n) };
-  }
-  function markEclipse(i) {
-    const b = orbitBasis(i);
-    const u = Math.atan2(dot(b.r, b.m), dot(b.r, b.n));
-    const bin = ((Math.round(u * DEG) % 360) + 360) % 360;
-    eclipseBins[bin] = at(i, O.eclipse) > 0.5 ? 2 : 1;
   }
 
   // ------------------------------------------------------------------ tema renkleri
@@ -150,16 +153,8 @@
       series: [1, 2, 3, 4, 5, 6].map((k) => g(`--series-${k}`)),
       good: g("--good"), warning: g("--warning"), critical: g("--critical"),
       eclipse: g("--eclipse-band"), fault: g("--fault-band"),
-      satBody: g("--sat-body"), satCell: g("--sat-cell"), satEdge: g("--sat-edge"), earth: g("--earth"), sun: g("--sun"),
       mono: g("--font-mono"), ui: g("--font-ui"),
     };
-  }
-  function shade(hex, k) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-    if (!m) return hex;
-    const n = parseInt(m[1], 16);
-    const f = (c) => Math.max(0, Math.min(255, Math.round(c * k)));
-    return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
   }
 
   // ------------------------------------------------------------------ canvas yardımcıları
@@ -562,196 +557,73 @@
     dirty = true;
   }
 
-  // ------------------------------------------------------------------ uydu görünümü
-  const HX = 0.05, HY = 0.113, HZ = 0.183, WING = 0.3; // 6U gövde yarı boyutları ve açılır kanat uzunluğu (m)
-  const YAW = (-28 * Math.PI) / 180, PITCH = (14 * Math.PI) / 180;
-  function camera(l) {
-    // LVLH (x hız, y −normal, z nadir) -> kamera (sağ, yukarı, izleyiciye): önce taban, sonra yalpa ve yunuslama
-    let cx = l[0], cy = -l[2], cz = l[1];
-    const c1 = Math.cos(YAW), s1 = Math.sin(YAW);
-    [cx, cz] = [c1 * cx + s1 * cz, -s1 * cx + c1 * cz];
-    const c2 = Math.cos(PITCH), s2 = Math.sin(PITCH);
-    [cy, cz] = [c2 * cy - s2 * cz, s2 * cy + c2 * cz];
-    return [cx, cy, cz];
+  // ------------------------------------------------------------------ üç boyutlu sahne
+  let scene3d = null, stageVisible = true;
+  const sceneIn = { r: [0, 0, 0], v: [0, 0, 0], sun: [1, 0, 0], q: [1, 0, 0, 0], eclipse: 0, t: 0, imaging: false, tx: false,
+                    temps: new Float64Array(10), wheels: [0, 0, 0] };
+  // Son iki satır arasında f ∈ [0, 1] oranında ara değer: konum ve hız doğrusal, kuaterniyon küresel (en kısa yay).
+  function sceneState(f) {
+    const b = len - 1, a = Math.max(0, b - 1);
+    const mix = (off) => at(a, off) + (at(b, off) - at(a, off)) * f;
+    for (let k = 0; k < 3; k++) {
+      sceneIn.r[k] = mix(O.r_eci + k);
+      sceneIn.v[k] = mix(O.v_eci + k);
+      sceneIn.sun[k] = at(b, O.sun_eci + k);
+    }
+    let d = 0;
+    for (let k = 0; k < 4; k++) d += at(a, O.q_b_i + k) * at(b, O.q_b_i + k);
+    const sign = d < 0 ? -1 : 1, th = Math.acos(Math.min(1, Math.abs(d)));
+    const wa = th > 1e-4 ? Math.sin((1 - f) * th) / Math.sin(th) : 1 - f, wb = (th > 1e-4 ? Math.sin(f * th) / Math.sin(th) : f) * sign;
+    for (let k = 0; k < 4; k++) sceneIn.q[k] = wa * at(a, O.q_b_i + k) + wb * at(b, O.q_b_i + k);
+    sceneIn.eclipse = at(b, O.eclipse);
+    sceneIn.t = mix(0);
+    sceneIn.imaging = Math.round(at(b, ch("pl.state"))) === 2;
+    sceneIn.tx = at(b, ch("com.tx_on")) > 0.5;
+    for (let k = 0; k < 10; k++) sceneIn.temps[k] = at(b, O.temp_true + k);
+    for (let k = 0; k < 3; k++) sceneIn.wheels[k] = at(b, ch(`adcs.rw${k + 1}_speed`));
+    return sceneIn;
   }
-  function drawSat() {
-    const canvas = $("sat");
-    const { ctx, w, h } = fit(canvas);
-    ctx.clearRect(0, 0, w, h);
-    const i = len - 1;
-    const b = orbitBasis(i);
-    const zL = norm(b.r.map((v) => -v)), yL = b.h.map((v) => -v), xL = cross(yL, zL);
-    const lvlh = (v) => [dot(v, xL), dot(v, yL), dot(v, zL)];
-    const q = [at(i, O.q_b_i), at(i, O.q_b_i + 1), at(i, O.q_b_i + 2), at(i, O.q_b_i + 3)];
-    const sunI = vec(i, O.sun_eci), eclipse = at(i, O.eclipse) > 0.5;
-    const scale = Math.min(w, h) / 1.3, cx0 = w / 2, cy0 = h * 0.44;
-    const project = (c) => [cx0 + scale * c[0], cy0 - scale * c[1]];
-    const body = (p) => camera(lvlh(toInertial(q, p)));
-
-    // Dünya: nadir yönünde büyük bir disk (ufuk eğrisi)
-    const earth = camera([0, 0, 1]);
-    const [ex, ey] = project(earth.map((v) => v * 3.05));
-    ctx.fillStyle = C.earth;
-    ctx.beginPath();
-    ctx.arc(ex, ey, scale * 2.55, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.font = `11.5px ${C.ui}`;
-    ctx.fillStyle = C.ink2;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "bottom";
-    ctx.fillText("Dünya (nadir)", 8, h - 6);
-
-    // gövde yüzleri + açılır kanatlar; izleyiciye uzak olandan yakına boyanır
-    const V = (sx, sy, sz) => [sx * HX, sy * HY, sz * HZ];
-    const faces = [
-      { n: [1, 0, 0], pts: [V(1, -1, -1), V(1, 1, -1), V(1, 1, 1), V(1, -1, 1)], cell: true },
-      { n: [-1, 0, 0], pts: [V(-1, -1, -1), V(-1, -1, 1), V(-1, 1, 1), V(-1, 1, -1)] },
-      { n: [0, 1, 0], pts: [V(-1, 1, -1), V(-1, 1, 1), V(1, 1, 1), V(1, 1, -1)], cell: true },
-      { n: [0, -1, 0], pts: [V(-1, -1, -1), V(1, -1, -1), V(1, -1, 1), V(-1, -1, 1)], cell: true },
-      { n: [0, 0, 1], pts: [V(-1, -1, 1), V(1, -1, 1), V(1, 1, 1), V(-1, 1, 1)] },
-      { n: [0, 0, -1], pts: [V(-1, -1, -1), V(-1, 1, -1), V(1, 1, -1), V(1, -1, -1)], lens: true },
-      { n: [0, 0, 1], pts: [[-HX, HY, HZ], [HX, HY, HZ], [HX, HY + WING, HZ], [-HX, HY + WING, HZ]], wing: true },
-      { n: [0, 0, 1], pts: [[-HX, -HY - WING, HZ], [HX, -HY - WING, HZ], [HX, -HY, HZ], [-HX, -HY, HZ]], wing: true },
-    ];
-    const sunB = (() => { // güneş yönü, gövde çerçevesinde (aydınlatma için): v_b = q* ⊗ v_i ⊗ q
-      const qc = [q[0], -q[1], -q[2], -q[3]];
-      return toInertial(qc, sunI);
-    })();
-    for (const f of faces) {
-      f.cam = f.pts.map(body);
-      f.depth = f.cam.reduce((s, p) => s + p[2], 0) / f.cam.length;
-      const nc = body(f.n), origin = body([0, 0, 0]);
-      f.facing = nc[2] - origin[2] > 0; // normal izleyiciye bakıyor mu
-      f.light = eclipse ? 0.72 : 0.6 + 0.4 * Math.max(0, dot(f.n, sunB) * (f.wing && !f.facing ? -1 : 1));
-    }
-    faces.sort((a, b2) => a.depth - b2.depth);
-    for (const f of faces) {
-      if (!f.wing && !f.facing) continue; // gövdenin arka yüzleri görünmez
-      const pts = f.cam.map(project);
-      const poly = (p, k = 1) => {
-        const mx = p.reduce((s, q2) => s + q2[0], 0) / p.length, my = p.reduce((s, q2) => s + q2[1], 0) / p.length;
-        ctx.beginPath();
-        p.forEach(([px, py], j) => { const X = mx + (px - mx) * k, Y = my + (py - my) * k; if (j) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); });
-        ctx.closePath();
-      };
-      const cellSide = f.wing ? f.facing : f.cell;
-      poly(pts);
-      ctx.fillStyle = shade(f.wing && cellSide ? C.satCell : C.satBody, f.light);
-      ctx.fill();
-      ctx.strokeStyle = C.satEdge;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      if (f.cell) {
-        poly(pts, 0.84);
-        ctx.fillStyle = shade(C.satCell, f.light);
-        ctx.fill();
-      }
-      if (f.lens) {
-        const mx = pts.reduce((s, p) => s + p[0], 0) / 4, my = pts.reduce((s, p) => s + p[1], 0) / 4;
-        ctx.beginPath();
-        ctx.arc(mx, my, Math.max(2.5, scale * 0.022), 0, 2 * Math.PI);
-        ctx.fillStyle = C.series[0];
-        ctx.fill();
-      }
-    }
-    // oklar: güneş yönü ve kamera ekseni
-    const arrow = (dirCam, length, color, label, dashed) => {
-      const n = Math.hypot(dirCam[0], dirCam[1]) || 1e-9;
-      const ux = dirCam[0] / n, uy = dirCam[1] / n;
-      const planar = n / Math.hypot(...dirCam); // ekrana dik bileşen büyükse ok kısalır
-      const r0 = scale * 0.42, r1 = r0 + scale * length * Math.max(0.25, planar);
-      const x0 = cx0 + ux * r0, y0 = cy0 - uy * r0, x1 = cx0 + ux * r1, y1 = cy0 - uy * r1;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(dashed ? [4, 4] : []);
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(x1 + ux * 7, y1 - uy * 7);
-      ctx.lineTo(x1 + uy * 4, y1 + ux * 4);
-      ctx.lineTo(x1 - uy * 4, y1 - ux * 4);
-      ctx.closePath();
-      ctx.fill();
-      // etiket: okun ucunda, tuvalin içinde kalacak şekilde
-      ctx.fillStyle = C.ink2;
-      ctx.font = `11.5px ${C.ui}`;
-      const tw = ctx.measureText(label).width;
-      const lx = x1 + ux * 12, ly = y1 - uy * 12;
-      const left = ux > 0.3 ? lx : ux < -0.3 ? lx - tw : lx - tw / 2;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, Math.max(6, Math.min(w - 6 - tw, left)), Math.max(10, Math.min(h - 10, ly + (uy > 0.3 ? -6 : uy < -0.3 ? 6 : 0))));
+  function setView(name) {
+    $("stage").dataset.view = name;
+    for (const b of document.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", String(b.dataset.view === name));
+    $("stage-hint").textContent = name === "payload" ? "uydunun kamerasından görünüm" : "sürükle: döndür";
+    $("btn-zoom-in").disabled = $("btn-zoom-out").disabled = name === "payload";
+    $("btn-thermal").disabled = $("btn-guides").disabled = name !== "chase";
+    $("thermal-legend").hidden = !(name === "chase" && $("btn-thermal").getAttribute("aria-pressed") === "true");
+    if (scene3d) scene3d.setView(name);
+  }
+  function initScene() {
+    const fail = (text) => {
+      const msg = $("stage-msg");
+      msg.textContent = text;
+      msg.hidden = false;
+      for (const el of document.querySelectorAll(".hud-tr, .hud-br")) el.hidden = true;
     };
-    arrow(camera(lvlh(sunI)), 0.3, C.sun, eclipse ? "Güneş (gölgede)" : "Güneş", eclipse);
-    arrow(body([0, 0, -1]), 0.18, C.series[0], "kamera (−Z)", false);
-    ctx.fillStyle = C.muted;
-    ctx.font = `11px ${C.ui}`;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "bottom";
-    ctx.fillText("hız yönü →", w - 8, h - 6);
-  }
-
-  function drawOrbit() {
-    const canvas = $("orbit");
-    const { ctx, w, h } = fit(canvas);
-    ctx.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.36;
-    ctx.fillStyle = C.earth;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.6, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.strokeStyle = C.axis;
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, 2 * Math.PI);
-    ctx.stroke();
-    // tutulma yayı: uydunun tutulmada olduğu açılar (son geçişten öğrenilir)
-    ctx.strokeStyle = C.ink2;
-    ctx.lineWidth = 5;
-    ctx.lineCap = "butt";
-    for (let d = 0; d < 360; d++) {
-      if (eclipseBins[d] !== 2) continue;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, -((d + 0.6) * Math.PI) / 180, -((d - 0.6) * Math.PI) / 180);
-      ctx.stroke();
+    scene3d = window.SatScene && window.SatScene.create($("scene"), {
+      assets: ASSETS,
+      geometry: api.geometry,
+      labelLayer: $("stage-labels"),
+      onLost: () => { scene3d = null; fail("Üç boyutlu görünüm durdu (grafik bağlamı kayboldu). Sayfayı yenileyin; grafikler ve telemetri çalışmaya devam ediyor."); },
+    });
+    if (!scene3d) {
+      fail("Üç boyutlu görünüm bu tarayıcıda açılamadı (WebGL gerekli). Simülasyon çalışıyor; grafikler ve telemetri aşağıda.");
+      window.dispatchEvent(new Event("satood:scene-ready"));
+      return;
     }
-    const i = len - 1, b = orbitBasis(i);
-    const u = Math.atan2(dot(b.r, b.m), dot(b.r, b.n));
-    const sun = vec(i, O.sun_eci);
-    const us = Math.atan2(dot(sun, b.m), dot(sun, b.n));
-    // güneş yönü (yörünge düzlemine izdüşüm)
-    const sx = cx + Math.cos(us) * (R + 16), sy = cy - Math.sin(us) * (R + 16);
-    ctx.fillStyle = C.sun;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 4.5, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.strokeStyle = C.sun;
-    ctx.lineWidth = 1.5;
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      ctx.beginPath();
-      ctx.moveTo(sx + Math.cos(a) * 7, sy + Math.sin(a) * 7);
-      ctx.lineTo(sx + Math.cos(a) * 10, sy + Math.sin(a) * 10);
-      ctx.stroke();
-    }
-    // uydu
-    const px = cx + Math.cos(u) * R, py = cy - Math.sin(u) * R;
-    ctx.beginPath();
-    ctx.arc(px, py, 5, 0, 2 * Math.PI);
-    ctx.fillStyle = C.accent;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = C.surface;
-    ctx.stroke();
-    ctx.fillStyle = C.ink2;
-    ctx.font = `11px ${C.ui}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Dünya", cx, cy);
+    setTimeout(() => window.dispatchEvent(new Event("satood:scene-ready")), 3000); // dokular yüklenip programlar derlensin
+    $("thermal-ramp").style.background = scene3d.rampCss;
+    for (const b of document.querySelectorAll(".seg button")) b.addEventListener("click", () => setView(b.dataset.view));
+    const toggle = (id, apply) => $(id).addEventListener("click", () => {
+      const on = $(id).getAttribute("aria-pressed") !== "true";
+      $(id).setAttribute("aria-pressed", String(on));
+      apply(on);
+    });
+    toggle("btn-thermal", (on) => { scene3d.setThermal(on); $("thermal-legend").hidden = !on; });
+    toggle("btn-guides", (on) => scene3d.setGuides(on));
+    $("btn-zoom-in").addEventListener("click", () => scene3d.zoom(0.8));
+    $("btn-zoom-out").addEventListener("click", () => scene3d.zoom(1.25));
+    new ResizeObserver(() => scene3d && scene3d.setSize()).observe($("stage"));
+    new IntersectionObserver((entries) => { stageVisible = entries[0].isIntersecting; }).observe($("stage"));
   }
 
   // ------------------------------------------------------------------ durum şeridi
@@ -768,12 +640,18 @@
       pill.dataset.state = MODES[mode][0];
       pill.querySelector("svg").innerHTML = SHAPES[mode];
       pill.querySelector("span").textContent = MODES[mode][1];
+      const chip = $("hud-mode");
+      chip.dataset.state = MODES[mode][0];
+      chip.querySelector("svg").innerHTML = SHAPES[mode];
+      chip.querySelector("span").textContent = MODES[mode][1];
       shownMode = mode;
     }
+    $("hud-time").textContent = clock(t);
+    $("hud-fault").hidden = last(O.fault_active) < 0.5;
     const reason = Math.round(last(O.safe_reason));
     $("st-mode-note").textContent = mode === 2 ? `SAFE · neden: ${reason & 1 ? "düşük şarj tahmini" : "limit ihlali"}` : MODES[mode][2];
     const ecl = last(O.eclipse) > 0.5;
-    $("st-light").textContent = ecl ? "Tutulmada" : "Güneşte";
+    $("st-light").textContent = $("hud-light").textContent = ecl ? "Tutulmada" : "Güneşte";
     $("st-beta").textContent = `β ${fmt(last(O.beta) * DEG, 1)}°`;
     const soc = last(O.soc_true), est = last(ch("eps.batt_soc_est"));
     $("st-soc").firstChild.textContent = fmt(soc * 100, 1);
@@ -845,9 +723,9 @@
   const sensor = (channel, kind) => (sev, t) => [api.addSensorFault(api.index[channel], kind, sev, t, -1)];
   const FAULTS = [
     { id: "gyro", label: "S1 bias · jiroskop x ekseni", unit: "σ", sev: 8, apply: sensor("adcs.gyro_x", SF.bias),
-      desc: "Jiroskop okumasına sabit bir sapma eklenir. Yönelim birkaç derece kayar; kestirici sapmayı 1–2 dakikada öğrenir ve hata geri iner. Kapalı çevrim, kalıcı arızayı geçici bir ize çevirir." },
+      desc: "Jiroskop okumasına sabit bir sapma eklenir. Güneşteyken yönelim birkaç derece kayar; kestirici sapmayı 1–2 dakikada öğrenir ve hata geri iner. Tutulmada enjekte edilirse (güneş sensörü yok) sapma öğrenilemez ve gerçek hata dakikalarca büyür: aynı arızanın izi yörünge fazına bağlıdır." },
     { id: "sun", label: "S1 bias · güneş sensörü x bileşeni", unit: "σ", sev: 20, apply: sensor("adcs.sun_x", SF.bias),
-      desc: "Güneş sensörü yanlış yön bildirir. Uçuş yazılımı uyduyu yanlış yöne çevirir: gerçek yönelim hatası kalıcı olarak büyür, kestirilen hata küçük kalır." },
+      desc: "Güneş sensörü yanlış yön bildirir. Uçuş yazılımı uyduyu yanlış yöne çevirir: gerçek yönelim hatası kalıcı olarak büyür, kestirilen hata küçük kalır. Tutulmada sensör kullanılmadığı için etkisi görülmez." },
     { id: "tbatt", label: "S1 bias · batarya termistörü yüksek okuyor", unit: "σ", sev: 550, apply: sensor("th.t_batt", SF.bias),
       desc: "Ölçülen batarya sıcaklığı +55 °C kayar (σ = 0,1 °C). Batarya aslında sağlıklı, ama uçuş yazılımı yalnız ölçümü görür: 60 s sonra SAFE'e girer, faydalı yük ve verici kapanır." },
     { id: "ibatt", label: "S2 drift · batarya akım sensörü", unit: "σ / 10 dk", sev: -40, apply: sensor("eps.batt_current", SF.drift),
@@ -929,7 +807,7 @@
     renderFaultList();
   }
   // Senaryo bağlantısı: adres "#tbatt" gibi bir arıza adıyla biterse sayfa o arıza enjekte edilmiş hâlde açılır
-  // (arıza T+25:00'te başlar, 15 dakika sonrası gösterilir).
+  // (arıza T+08:30'da, uydu güneşteyken başlar; 7 dakika sonrası gösterilir, ilk tutulmadan önce).
   const SCENARIO_TABS = { gyro: "adcs", sun: "adcs", mag: "adcs", rw: "adcs", tbatt: "thermal", heater: "thermal", coating: "thermal",
                           ibatt: "eps", vbus: "eps", panel: "eps", batt: "eps", latchup: "payload" };
   function openScenario() {
@@ -938,7 +816,7 @@
     $("sel-fault").value = f.id;
     syncFaultForm();
     injectFault(f, "");
-    advance(900);
+    advance(SCENARIO_WATCH);
     selectTab(SCENARIO_TABS[f.id] || "adcs");
     return true;
   }
@@ -956,8 +834,6 @@
       const view = viewRange();
       for (const c of charts) c.draw(view);
       timeline.draw(view);
-      drawSat();
-      drawOrbit();
       updateStatus();
       dirty = false;
     }
@@ -979,6 +855,10 @@
       if (n > 0) acc = 0; // yetişemiyorsa birikeni bırak
     }
     render(now);
+    if (scene3d && stageVisible && !document.hidden) {
+      scene3d.update(sceneState(running ? acc : 1), dt);
+      scene3d.render(dt);
+    }
     requestAnimationFrame(frame);
   }
 
@@ -1013,6 +893,7 @@
     buildTable();
     timeline = new Timeline($("chart-timeline"));
     readColors();
+    initScene();
     restart();
     if (!openScenario()) buildCharts();
     window.addEventListener("hashchange", () => { restart(); if (!openScenario()) buildCharts(); });
@@ -1034,7 +915,8 @@
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { dirty = true; });
     new MutationObserver(() => { dirty = true; }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-    window.satood = { api, advance, restart, state: () => ({ t: last(0), len, mode: Math.round(last(ch("fsw.mode"))) }), engine: engine.name };
+    window.satood = { api, advance, restart, setView, state: () => ({ t: last(0), len, mode: Math.round(last(ch("fsw.mode"))) }),
+                      engine: engine.name, scene: () => !!scene3d };
     lastFrame = performance.now();
     requestAnimationFrame(frame);
   }

@@ -50,7 +50,24 @@ async function load(file) {
     return out;
   };
   api.current = () => { api.step(0); return copyRows(1)[0]; };
+  const faceArea = fn("sat_face_area", "number", ["number"]), panelArea = fn("sat_panel_area", "number", ["number"]);
+  const panelNormal = fn("sat_panel_normal", "number", ["number", "number"]);
+  api.geometry = {
+    faceArea: Array.from({ length: fn("sat_face_count", "number")() }, (_, f) => faceArea(f)),
+    panels: Array.from({ length: fn("sat_panel_count", "number")() }, (_, i) => ({ area: panelArea(i), normal: [0, 1, 2].map((k) => panelNormal(i, k)) })),
+  };
   return api;
+}
+
+// Sahnenin (web/scene3d.js) uyduyu kurduğu geometri arayüzden geliyor mu: 6U gövde ve hücre sayıları.
+function geometry(api, label) {
+  const g = api.geometry, [ax, , ay, , az] = g.faceArea;
+  const body = [Math.sqrt((ay * az) / ax), Math.sqrt((ax * az) / ay), Math.sqrt((ax * ay) / az)];
+  check(g.faceArea.length === 6 && g.panels.length === 4, `${label}: ${g.faceArea.length} yüz, ${g.panels.length} panel`);
+  check(body.every((v, k) => Math.abs(v - [0.1, 0.226, 0.366][k]) < 1e-9), `${label}: gövde ${body.map((v) => v.toFixed(4)).join(" × ")} m`);
+  const cells = g.panels.map((p) => p.area / 30.18e-4);
+  check(cells.every((n, k) => Math.abs(n - [16, 8, 8, 12][k]) < 1e-9), `${label}: hücre sayıları ${cells.map((n) => n.toFixed(3)).join(", ")}`);
+  check(JSON.stringify(g.panels.map((p) => p.normal)) === "[[1,0,0],[0,1,0],[0,-1,0],[0,0,1]]", `${label}: panel normalleri ${JSON.stringify(g.panels.map((p) => p.normal))}`);
 }
 
 function nominal(api, label) {
@@ -104,6 +121,8 @@ const wasm = await load("satood.js");
 const asm = await load("satood_asm.js");
 
 let t0 = performance.now();
+geometry(wasm, "wasm");
+geometry(asm, "asm.js");
 const rowsWasm = nominal(wasm, "wasm");
 const tWasm = (performance.now() - t0) / 1000;
 t0 = performance.now();

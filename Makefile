@@ -76,8 +76,9 @@ plan:             ## bu haftaki görevlerim
 mock:             ## data/mock sahte veri kümesi
 	uv run python -m satood.mock --out data/mock --nominal 20 --faulty 60
 
-web:              ## Simülatörü tarayıcı için derle (WebAssembly; em++ yoksa Docker emscripten/emsdk)
+web:              ## Simülatörü tarayıcı için derle (WebAssembly; em++ yoksa Docker emscripten/emsdk) + three.js'i indir
 	bash web/build.sh
+	bash web/fetch_three.sh
 	python3 web/make_page.py
 
 web-test: web     ## Web derlemesinin duman testi (Node): görev çizelgesi + yerel derlemeyle 50 kanal karşılaştırması

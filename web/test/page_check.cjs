@@ -1,7 +1,12 @@
 // Sayfanın başsız tarayıcıda davranış denetimi (isteğe bağlı; playwright-core ve Chrome gerekir):
 //   PLAYWRIGHT_CORE=/yol/playwright-core CHROME=/opt/google/chrome/chrome node web/test/page_check.cjs http://127.0.0.1:8791/index.html
 // Denetlenenler: konsol hatası yok; masaüstü ve telefon genişliğinde yatay taşma yok; simülasyon ilerliyor;
-// arıza formu ve senaryo bağlantısı uyduyu SAFE'e sokuyor; grafik üzerinde ipucu açılıyor; telemetri tablosu doluyor.
+// arıza formu ve senaryo bağlantısı uyduyu SAFE'e sokuyor; grafik üzerinde ipucu açılıyor; telemetri tablosu doluyor;
+// üç boyutlu sahne (WebGL varsa) üç görünümde, ısıl görünümde ve yön oklarıyla hatasız çiziliyor ve boş değil;
+// WebGL yoksa sahne yerine açıklama görünüyor ve sayfanın geri kalanı çalışıyor.
+// WebGL için Chrome bayrakları makineye göre değişir: CHROME_ARGS="--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist
+// --disable-accelerated-video-decode" (sonuncusu kapak videosu için: donanım video çözme başsız kipte bağlamı düşürebiliyor)
+// (varsayılan --disable-gpu ile WebGL'siz yol denenir).
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const url = process.argv[2] || "http://127.0.0.1:8791/index.html";
 
@@ -9,7 +14,7 @@ const url = process.argv[2] || "http://127.0.0.1:8791/index.html";
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || undefined,
     headless: true,
-    args: ["--no-sandbox", "--disable-gpu"],
+    args: ["--no-sandbox", ...(process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(/\s+/) : ["--disable-gpu"])],
   });
   const problems = [];
   const open = async (name, width, height, scheme, hash = "") => {
@@ -47,6 +52,41 @@ const url = process.argv[2] || "http://127.0.0.1:8791/index.html";
     if (!(await page.locator("#charts .tooltip").first().isVisible())) problems.push("masaüstü: grafik ipucu açılmadı");
     await page.click("#btn-clear");
     if ((await page.locator("#fault-list li button").count()) !== 0) problems.push("masaüstü: arızalar kaldırılmadı");
+    // üç boyutlu sahne
+    const scene = await page.evaluate(() => window.satood.scene());
+    if (scene) {
+      // tuvalin ortasındaki bölge tek renk olmamalı (bir şey çizilmiş olmalı)
+      const drawn = async () => {
+        const shot = await page.locator("#scene").screenshot();
+        return new Set(shot.subarray(0, 4000).toString("hex").match(/.{16}/g)).size > 20 && shot.length > 20000;
+      };
+      for (const view of ["orbit", "payload", "chase"]) {
+        await page.click(`.seg button[data-view="${view}"]`);
+        await page.waitForTimeout(700);
+        if ((await page.locator("#stage").getAttribute("data-view")) !== view) problems.push(`sahne: ${view} görünümüne geçmedi`);
+        if (!(await drawn())) problems.push(`sahne: ${view} görünümü boş`);
+      }
+      await page.click("#btn-thermal");
+      await page.waitForTimeout(500);
+      if (!(await page.locator("#thermal-legend").isVisible())) problems.push("sahne: ısıl gösterge açılmadı");
+      const labels = await page.locator("#stage-labels .s-label:not([hidden])").allTextContents();
+      if (labels.filter((t) => /°C/.test(t)).length !== 4) problems.push(`sahne: ısıl etiketler ${JSON.stringify(labels)}`);
+      await page.click("#btn-thermal");
+      await page.click("#btn-guides");
+      await page.waitForTimeout(500);
+      if ((await page.locator("#stage-labels .s-label:not([hidden])").count()) < 2) problems.push("sahne: yön oku etiketleri görünmüyor");
+      await page.click("#btn-guides");
+      const box2 = await page.locator("#scene").boundingBox();
+      await page.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box2.x + box2.width / 2 + 160, box2.y + box2.height / 2 + 40, { steps: 6 });
+      await page.mouse.up();
+      await page.click("#btn-zoom-in");
+      await page.waitForTimeout(300);
+    } else if (!(await page.locator("#stage-msg").isVisible())) {
+      problems.push("sahne: WebGL yok ama açıklama görünmüyor");
+    }
+    console.log("sahne", scene ? "WebGL" : "yok (açıklama gösterildi)");
     console.log("masaüstü", JSON.stringify({ engine: await page.evaluate(() => window.satood.engine), t: st.t, mode: st.mode }));
     await ctx.close();
   }

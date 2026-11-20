@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EMSDK_IMAGE="${EMSDK_IMAGE:-emscripten/emsdk:3.1.74}"
 
-EXPORTED='["_sat_configure","_sat_reset","_sat_step","_sat_rows","_sat_row_size","_sat_time","_sat_row_offset","_sat_channel_count","_sat_channel_name","_sat_channel_unit","_sat_channel_sigma","_sat_channel_lo","_sat_channel_hi","_sat_channel_kind","_sat_window_count","_sat_window_start","_sat_window_end","_sat_add_sensor_fault","_sat_add_component_fault","_sat_remove_fault","_sat_clear_faults","_malloc","_free"]'
+EXPORTED='["_sat_configure","_sat_reset","_sat_step","_sat_rows","_sat_row_size","_sat_time","_sat_row_offset","_sat_channel_count","_sat_channel_name","_sat_channel_unit","_sat_channel_sigma","_sat_channel_lo","_sat_channel_hi","_sat_channel_kind","_sat_panel_count","_sat_panel_area","_sat_panel_normal","_sat_face_count","_sat_face_area","_sat_window_count","_sat_window_start","_sat_window_end","_sat_add_sensor_fault","_sat_add_component_fault","_sat_remove_fault","_sat_clear_faults","_malloc","_free"]'
 RUNTIME='["cwrap","UTF8ToString","HEAPF64"]'
 
 COMMON=(-O2 -std=c++17 -Wall -I sim/models
