@@ -478,6 +478,10 @@ TEST(FaultInjector, EventListNamesEveryValidFaultAndClipsTheEndToTheRun) {
                         "\"target_id\": 34, \"t_onset\": 9000, \"t_end\": 11400, \"severity\": -2"), std::string::npos) << json;
     EXPECT_EQ(json.find("com.tx_on"), std::string::npos);
     EXPECT_EQ(injector({}).events_json(100.0), "[]\n");
+    // A fault that would start after the end of the run was never active: it is not an event of this run.
+    EXPECT_EQ(inj.events_json(1500.0), "[]\n");  // the earliest onset above is 1500 s
+    EXPECT_NE(inj.events_json(1501.0).find("\"fault_id\": 0"), std::string::npos);
+    EXPECT_EQ(inj.events_json(1501.0).find("\"fault_id\": 1"), std::string::npos);
 
     // write_events: the same text in the file; no path, no file.
     const std::string path = ::testing::TempDir() + "satood_events_test.json";

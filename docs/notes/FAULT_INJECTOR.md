@@ -137,7 +137,7 @@ Kancalar her saniye **baştan yazılır** (nötr, sonra etkin arızalar): arıza
 - Aynı bileşende iki arıza **birleşir** (çarpanlar çarpılır, akımlar toplanır).
 - **C2'de `k = 2`** (`battery_rint_per_fade`): iç direnç, kapasite kaybının iki katı oranında artar. Bu bir
   **tasarım seçimidir**, ölçüme dayanmıyor; T21b gözden geçirecek.
-- **C3'te nötr şiddet 1'dir**, 0 değil: şiddet çarpanın kendisidir (`faults.yaml`: ×2 … ×10). FI-07 bu aile için
+- **C3'te nötr şiddet 1'dir**, 0 değil: şiddet çarpanın kendisidir (`faults.yaml`: ×5 … ×50). FI-07 bu aile için
   "şiddet 1 ⇒ nominal" diye okunur.
 - t = 0'da etkin bir bileşen arızasını modellerin başlangıç hesabı (ısılın P4 termostat kararı) da görür:
   enjektör P1'de başlatılır ve t = 0 kancalarını hemen yazar.
@@ -158,7 +158,9 @@ Telemetri satırındaki beş sütun (şema değişmedi): `fault_active`, `fault_
 `fault_severity`. Arıza etkin değilken `0, −1, 0, −1, 0`. Etiket **bildirilen kök nedendir**: şiddeti 0 olan
 arıza da etiketlenir; `intermittent` aralığının tamamı etiketlidir, yalnız isabet eden saniyeler değil.
 Aynı anda birden çok arıza etkinse satır **en erken başlayanı** gösterir; tamamı olay listesindedir.
-`t_since_onset` sütunu yoktur: olay listesinden türetilir.
+`t_since_onset` sütunu yoktur: olay listesinden türetilir. Rampa profilli bir arızada da etiketteki şiddet
+**tam şiddettir**; o andaki etkin düzey `s·f(t)` etikette yer almaz (olay listesindeki `profile` ve `p[0]` ile
+yeniden hesaplanır).
 
 Koşu sonunda `events.json` (Trick'te "shutdown" job'ı, `satood_run`'da `--events`):
 
@@ -169,7 +171,8 @@ Koşu sonunda `events.json` (Trick'te "shutdown" job'ı, `satood_run`'da `--even
 ]
 ```
 
-`t_end` koşu sonuna kırpılır (ucu açık ya da koşudan uzun arızalarda). Anahtarlar mock üretecinin
+`t_end` koşu sonuna kırpılır (ucu açık ya da koşudan uzun arızalarda). Koşu bittikten sonra başlayacak bir
+arıza hiç etkin olmadığı için listeye girmez; etiketlerle tutarlıdır (#77 incelemesi). Anahtarlar mock üretecinin
 (`satood.mock`) olay kayıtlarıyla aynıdır; `family_code`, `target_id`, `profile`, `p` ektir.
 
 ## 7. Kullanım

@@ -21,7 +21,7 @@ Makine-okunur karşılığı: [`configs/faults.yaml`](../configs/faults.yaml), [
 |---|---|---|---|---|
 | C1 | `solar_degradation` | panel i'de η çarpanı ↓ (adım veya rampa) | %10 – %60 | panel akımı ↓, SoC eğimi ↓, panel sıcaklığı ↑ (daha az elektrik → daha çok ısı) |
 | C2 | `battery_fade` | kapasite ↓ + R_int ↑ | %10 – %40 | deşarjda gerilim düşüşü ↑, SoC salınımı ↑, batarya sıcaklığı ↑ |
-| C3 | `rw_friction` | RW j'de viskoz/Coulomb sürtünme ↑ | ×2 – ×10 | teker hızı ↓/akım ↑, yönelim hatası ↑, MTQ aktivitesi ↑ |
+| C3 | `rw_friction` | RW j'de viskoz/Coulomb sürtünme ↑ | ×5 – ×50 | o tekerin motor akımı ↑, yönelim hatası ↑ (uçuş yazılımı da görür), ADCS gücü ve teker düğümü sıcaklığı ↑; teker hızı **değişmez** ([ölçümler](notes/FAULT_SIGNATURES.md)) |
 | C4 | `heater_stuck_on` | termostat çıkışı = 1 | süre | batarya sıcaklığı ↑, ısıtıcı akımı sabit, SoC ↓ |
 | C5 | `payload_latchup` | faydalı yük akımı sıçraması | +0.3 – +1.5 A | yük akımı ↑, faydalı yük sıcaklığı ↑, olası SAFE geçişi |
 | C6 | `coating_degradation` | yüzey α ↑ (UV/kirlenme) | %10 – %50 | yüz sıcaklıkları yavaş ↑, panel η(T) ↓ |
