@@ -83,11 +83,11 @@ hata ihmal edilebilir (T16'da kararlılık testiyle doğrulanır).
 | `PowerDemand` | Her yük kendi alanını yazar — alan sahipleri §4.2 | EPS | Yük başına güç talebi (W) |
 | `PowerState` | EPS — P30, 1 Hz (T15) | Isıl, faydalı yük, ADCS, FSW (kayıt) | Bus gerilimi, gerçek SoC, düğüm başına elektriksel kayıp ısı, **panel başına çekilen elektrik gücü** (§4.3), **yük anahtarı durumu** `load_enabled[]` (T18: yük atılınca 0; faydalı yük bir adım gecikmeyle okur) |
 | `ThermalState` | Isıl — P30, 1 Hz (T16) | EPS, ısıl sensörleri | 10 düğüm sıcaklığı (K), ısıtıcı durumu |
-| `ComponentFaults` | FaultInjector — P20, 1 Hz (T20/T21) | EPS, ısıl, ADCS, faydalı yük | Bileşen arıza kancaları (nötr = 1 / 0) |
+| `ComponentFaults` | FaultInjector — P20, 1 Hz (T20); her saniye baştan yazar | EPS, ısıl, ADCS, faydalı yük | Bileşen arıza kancaları (nötr = 1 / 0) |
 | `PayloadRequest` | Faydalı yük + iletişim — P70, 1 Hz (T17) | FSW | Görüntüleme / downlink penceresi (FSW için bilgi; verici kararı T17'de, §4.2); **`time_to_imaging`** (T18): sonraki pencereye kalan süre, pencere içinde 0, pencere yoksa < 0 — FSW nadir dönüşünü pencereden önce başlatır |
 | `ModeCommand` | FSW mod yöneticisi — **P61, 1 Hz** (T18) | ADCS kontrol, faydalı yük, ısıl | Mod, yönelim hedefi, faydalı yük izni (IMAGING'de yönelim oturunca 1), ısıtıcı eşikleri (SAFE'te düşük) |
 | `ActuatorCommand` | FSW kontrol yasası — **P62**, 10 Hz (T14) | ADCS dinamiği P30 (sonraki adım, ZOH) | RW tork komutu (N·m), MTQ dipol komutu (A·m²) |
-| `MeasurementFrame` | Sensörler P40 (kendi kanalları) → FaultInjector P50 | FSW P60, telemetri P80 | `value[CH_COUNT]` — ölçülen (ve varsa bozulmuş) kanal değerleri |
+| `MeasurementFrame` | Sensörler P40 (kendi kanalları) → FaultInjector P50, 10 Hz (T20) | FSW P60, telemetri P80 | `value[CH_COUNT]` — ölçülen (ve varsa bozulmuş) kanal değerleri |
 
 ### 4.1 Kanal üreticileri
 
@@ -158,7 +158,10 @@ yeniden ısı olur. Aynı enerjinin iki kez sayılmaması için:
 | `face_alpha_mult[TH_FACE_COUNT]` | C6 coating_degradation | 1 | Isıl |
 
 Sensör ailelerinin (S1–S6) kancası ayrı bir alan değildir: FaultInjector `MeasurementFrame.value[ChannelId]`
-üzerinde, sensörlerden sonra (P50) ve FSW'den önce çalışır.
+üzerinde, sensörlerden sonra (P50) ve FSW'den önce çalışır. Bir kanalı yalnız sensörünün onu yeni yazdığı karede
+değiştirir (ADCS sensörleri her 0,1 s karede, EPS ve ısıl sensörleri saniyede bir yazar); `pl.detector_temp`
+P70'te yazıldığı için sensör arızası hedefi olamaz. Etiketler P80'de, telemetri paketlendikten hemen sonra aynı
+anın değerleriyle yazılır. Aileler, zamanlama ve kullanım: [FAULT_INJECTOR](notes/FAULT_INJECTOR.md).
 
 ## 5. Model yazarken kontrol listesi
 
