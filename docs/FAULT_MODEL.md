@@ -12,8 +12,8 @@ Makine-okunur karşılığı: [`configs/faults.yaml`](../configs/faults.yaml), [
 | S2 | `drift` | rampa | 0.5 – 4 σ / 600 s | gyro, sıcaklık, batarya akımı (→ coulomb sayacı üzerinden SoC tahminine birikerek yayılır) |
 | S3 | `stuck` | dondurma | süre 300 – 3000 s | her sensör |
 | S4 | `noise` | ek gürültü | 1 – 6 σ | gyro, mag, panel akımları |
-| S5 | `scale` | kazanç | ±%5 – ±%40 | gyro, mag, akım sensörleri |
-| S6 | `intermittent` | olasılıklı spike/dropout | p = 0.005 – 0.05, genlik 5 – 20 σ | her sensör |
+| S5 | `scale` | kazanç (kalibrasyon noktasına göre: 0; sıcaklıkta 25 °C) | ±%5 – ±%40 | gyro, mag, akım sensörleri |
+| S6 | `intermittent` | olasılıklı spike (saniye başına p; dropout v2 adayı) | p = 0.005 – 0.05, genlik 5 – 20 σ | her sensör |
 
 ### Bileşen katmanı (C) — fiziksel parametreye uygulanır
 

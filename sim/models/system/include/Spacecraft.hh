@@ -19,6 +19,7 @@ ICG: (No)
 #include "common/include/interfaces.hh"
 #include "environment/include/Environment.hh"
 #include "eps/include/Eps.hh"
+#include "faults/include/FaultInjector.hh"
 #include "fsw/include/ModeManager.hh"
 #include "payload/include/Payload.hh"
 #include "telemetry/include/TelemetryBus.hh"
@@ -29,7 +30,8 @@ public:
     static constexpr int kFramesPerSecond = 10;  // software frame 0.1 s (ADCS rate); 1 Hz jobs every 10th
 
     // --- models (S_define: env.model, adcs.dyn / sensors / fsw, eps.model, thermal.model, fsw.mode,
-    //     payload.model, tlm.bus). Set parameters before init(). ---
+    //     payload.model, tlm.bus, faults.inj). Set parameters before init(). ---
+    FaultInjector injector;
     Environment environment;
     AdcsDynamics adcs_dyn;
     AdcsSensors adcs_sensors;
@@ -54,8 +56,10 @@ public:
 
     long frame;  // index of the current 0.1 s frame; time() = frame / 10
 
-    // Stand-ins for the FaultInjector (T20), called at the injector's phases:
-    //  P20, 1 Hz from t = 0: component hooks. The struct persists; set or reset fields as needed.
+    // Test hooks, called right after the FaultInjector at its two phases (not part of the Trick build; the
+    // coupling tests and the web demo use them):
+    //  P20, 1 Hz from t = 0: component hooks. The injector has just rewritten the struct (neutral plus its own
+    //  faults), so a hook must set its fields on every call.
     std::function<void(double t, ComponentFaults& faults)> component_fault_hook;
     //  P50, 10 Hz from t = 0: measured channels, after the sensors and before FSW. ADCS sensor channels are
     //  rewritten every frame; EPS and thermal sensor channels only on 1 Hz frames (`slow_frame` true). Modify

@@ -75,4 +75,26 @@ enum FaultFamily {
     FF_COUNT = 13
 };
 
+// Targets of the component-layer fault families. Sensor-layer families target a ChannelId (0 ... CH_COUNT - 1),
+// so a fault_target label identifies its target on its own: below 100 a channel, from 100 a component.
+enum ComponentId {
+    CT_PANEL_PX = 100,
+    CT_PANEL_PY = 101,
+    CT_PANEL_MY = 102,
+    CT_PANEL_DEP = 103,
+    CT_BATTERY = 104,
+    CT_RW1 = 105,
+    CT_RW2 = 106,
+    CT_RW3 = 107,
+    CT_BATT_HEATER = 108,
+    CT_PAYLOAD = 109,
+    CT_FACE_PX = 110,
+    CT_FACE_MX = 111,
+    CT_FACE_PY = 112,
+    CT_FACE_MY = 113,
+    CT_FACE_PZ = 114,
+    CT_FACE_MZ = 115,
+    CT_END = 116
+};
+
 #endif

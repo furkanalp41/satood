@@ -48,6 +48,7 @@ make test-cpp     # C++ model testleri (Trick gerekmez, host'ta)
 make test-py      # Python testleri (uv)
 make sim          # Docker içinde Trick simülasyonunu derle
 make run-nominal  # RUN_nominal koşusu -> sim/RUN_nominal/log_*.csv
+make run-fault    # RUN_fault: sekiz arızalı koşu, Trick ile Trick'siz zamanlayıcı karşılaştırması (T20)
 make mock         # data/mock altına şemaya uygun sahte veri kümesi (ML geliştirme için)
 make codegen      # configs/channels.yaml değişince üretilmiş dosyaları yenile
 ```

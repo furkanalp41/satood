@@ -1,33 +1,104 @@
 // satood_run - Trick-free reference run of the coupled spacecraft (Spacecraft scheduler).
 //
 //   satood_run [--seed N] [--duration S] [--out telemetry.csv] [--summary]
+//              [--fault FAMILY,TARGET,T_ONSET,T_END,SEVERITY[,PROFILE[,P0[,P1[,P2[,P3]]]]]]...
+//              [--labels] [--events events.json]
 //
 // Runs the default configuration (= sim/RUN_nominal/input.py: the models' defaults) and writes the 1 Hz
 // telemetry frame, one row per second from t = 0, in the column order of configs/channels.yaml with 16
 // significant digits (the precision of Trick's DRAscii). scripts/sim_smoke_check.py compares it with the
 // Trick log to prove that S_define and the Spacecraft scheduler run the same job table.
+//
+// --fault adds a FaultSpec (repeatable, at most 8; ids 0, 1, ... in the order given). FAMILY and TARGET are
+// names from configs/faults.yaml and configs/channels.yaml or their numeric codes; T_END < 0 = until the end
+// of the run; PROFILE is step or ramp. --labels appends the five label columns to the CSV; --events writes
+// the event list. scripts/sim_fault_check.py compares such a run with the Trick run of sim/RUN_fault.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "system/include/Spacecraft.hh"
 #include "telemetry/include/channels_meta_gen.hh"
 
+namespace {
+
+const char kUsage[] =
+    "usage: satood_run [--seed N] [--duration S] [--out telemetry.csv] [--summary]\n"
+    "                  [--fault FAMILY,TARGET,T_ONSET,T_END,SEVERITY[,PROFILE[,P0[,P1[,P2[,P3]]]]]]...\n"
+    "                  [--labels] [--events events.json]\n";
+
+bool number(const std::string& text, double& value) {
+    char* end = nullptr;
+    value = std::strtod(text.c_str(), &end);
+    return !text.empty() && *end == '\0';
+}
+
+// FAMILY,TARGET,T_ONSET,T_END,SEVERITY[,PROFILE[,P0..P3]] -> FaultSpec. Names or numeric codes.
+bool parse_fault(const std::string& arg, FaultSpec& spec) {
+    std::vector<std::string> f;
+    for (size_t a = 0;;) {
+        const size_t b = arg.find(',', a);
+        f.push_back(arg.substr(a, b == std::string::npos ? b : b - a));
+        if (b == std::string::npos) break;
+        a = b + 1;
+    }
+    if (f.size() < 5 || f.size() > 10) return false;
+    double v = 0.0;
+    spec.family = -1;
+    for (int k = 1; k < FF_COUNT; ++k)
+        if (f[0] == satood::kFaultFamilyMeta[k].name) spec.family = k;
+    if (spec.family < 0 && number(f[0], v)) spec.family = static_cast<int>(v);
+    if (spec.family <= FF_NONE || spec.family >= FF_COUNT) return false;
+    spec.target = -1;
+    if (satood::kFaultFamilyMeta[spec.family].layer == satood::LAYER_SENSOR) {
+        for (int c = 0; c < CH_COUNT; ++c)
+            if (f[1] == satood::kChannelMeta[c].name) spec.target = c;
+    } else {
+        for (int c = satood::kComponentFirst; c < CT_END; ++c)
+            if (f[1] == satood::kComponentName[c - satood::kComponentFirst]) spec.target = c;
+    }
+    if (spec.target < 0 && number(f[1], v)) spec.target = static_cast<int>(v);
+    if (!number(f[2], spec.t_onset) || !number(f[3], spec.t_end) || !number(f[4], spec.severity)) return false;
+    if (f.size() > 5) {
+        if (f[5] == "step") spec.profile = FP_STEP;
+        else if (f[5] == "ramp") spec.profile = FP_RAMP;
+        else if (number(f[5], v)) spec.profile = static_cast<int>(v);
+        else return false;
+    }
+    for (size_t k = 6; k < f.size(); ++k)
+        if (!number(f[k], spec.p[k - 6])) return false;
+    return true;
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
     unsigned long long seed = 1;
     double duration = 11400.0;
-    std::string out;
-    bool summary = false;
+    std::string out, events;
+    bool summary = false, labels = false;
+    std::vector<FaultSpec> faults;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--seed" && i + 1 < argc) seed = std::strtoull(argv[++i], nullptr, 10);
         else if (a == "--duration" && i + 1 < argc) duration = std::strtod(argv[++i], nullptr);
         else if (a == "--out" && i + 1 < argc) out = argv[++i];
         else if (a == "--summary") summary = true;
-        else {
-            std::fprintf(stderr, "usage: satood_run [--seed N] [--duration S] [--out telemetry.csv] [--summary]\n");
+        else if (a == "--labels") labels = true;
+        else if (a == "--events" && i + 1 < argc) events = argv[++i];
+        else if (a == "--fault" && i + 1 < argc) {
+            FaultSpec spec;
+            spec.id = static_cast<int>(faults.size());
+            if (!parse_fault(argv[++i], spec)) {
+                std::fprintf(stderr, "satood_run: cannot read --fault %s\n%s", argv[i], kUsage);
+                return 2;
+            }
+            faults.push_back(spec);
+        } else {
+            std::fprintf(stderr, "%s", kUsage);
             return 2;
         }
     }
@@ -41,19 +112,38 @@ int main(int argc, char** argv) {
         }
         std::fprintf(f, "time");
         for (int c = 0; c < CH_COUNT; ++c) std::fprintf(f, ",%s", satood::kChannelMeta[c].name);
+        if (labels) std::fprintf(f, ",fault_active,fault_id,fault_family,fault_target,fault_severity");
         std::fprintf(f, "\n");
     }
     auto write_row = [&](const Spacecraft& sc) {
         if (!f) return;
         std::fprintf(f, "%.16g", sc.time());
         for (int c = 0; c < CH_COUNT; ++c) std::fprintf(f, ",%.16g", sc.telemetry.value[c]);
+        if (labels) {
+            const TelemetryBus& b = sc.telemetry;
+            std::fprintf(f, ",%d,%d,%d,%d,%.16g", b.fault_active, b.fault_id, b.fault_family, b.fault_target,
+                         b.fault_severity);
+        }
         std::fprintf(f, "\n");
     };
 
     Spacecraft sc;
     sc.set_seed(seed);
+    for (const FaultSpec& spec : faults) {
+        if (sc.injector.add(spec) < 0) {
+            std::fprintf(stderr, "satood_run: at most %d faults per run\n", FAULT_MAX_SPECS);
+            return 2;
+        }
+    }
+    sc.injector.events_path = events;
     const auto start = std::chrono::steady_clock::now();
     sc.init();
+    if (sc.injector.n_rejected > 0) {
+        // A rejected spec would give a nominal run that the caller believes to be faulty.
+        std::fprintf(stderr, "satood_run: %d invalid --fault specification(s)\n", sc.injector.n_rejected);
+        if (f) std::fclose(f);
+        return 2;
+    }
     write_row(sc);
     double lo[CH_COUNT], hi[CH_COUNT];
     for (int c = 0; c < CH_COUNT; ++c) lo[c] = hi[c] = sc.telemetry.value[c];
@@ -77,6 +167,10 @@ int main(int argc, char** argv) {
     }
     const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     if (f) std::fclose(f);
+    if (!sc.injector.write_events(sc.time())) {
+        std::fprintf(stderr, "cannot write %s\n", events.c_str());
+        return 1;
+    }
 
     if (summary) {
         std::printf("seed %llu, %.0f s simulated in %.3f s wall (%.0fx real time)\n", seed, sc.time(), wall,

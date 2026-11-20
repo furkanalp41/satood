@@ -13,3 +13,10 @@ LABEL_DTYPES = {'fault_active': 'int8', 'fault_id': 'int16', 'fault_family': 'in
 
 FAULT_FAMILIES = {'bias': 1, 'drift': 2, 'stuck': 3, 'noise': 4, 'scale': 5, 'intermittent': 6, 'solar_degradation': 7, 'battery_fade': 8, 'rw_friction': 9, 'heater_stuck_on': 10, 'payload_latchup': 11, 'coating_degradation': 12}
 FAULT_LAYERS = {'bias': 'sensor', 'drift': 'sensor', 'stuck': 'sensor', 'noise': 'sensor', 'scale': 'sensor', 'intermittent': 'sensor', 'solar_degradation': 'component', 'battery_fade': 'component', 'rw_friction': 'component', 'heater_stuck_on': 'component', 'payload_latchup': 'component', 'coating_degradation': 'component'}
+
+# Bileşen ailelerinin hedefleri: fault_target etiketi kanal indeksi (sensör) ya da bu kimliklerden biri.
+COMPONENT_TARGETS = {'panel_px': 100, 'panel_py': 101, 'panel_my': 102, 'panel_dep': 103, 'battery': 104, 'rw1': 105, 'rw2': 106, 'rw3': 107, 'batt_heater': 108, 'payload': 109, 'face_px': 110, 'face_mx': 111, 'face_py': 112, 'face_my': 113, 'face_pz': 114, 'face_mz': 115}
+FAULT_TARGETS = {'solar_degradation': ['panel_px', 'panel_py', 'panel_my', 'panel_dep'], 'battery_fade': ['battery'], 'rw_friction': ['rw1', 'rw2', 'rw3'], 'heater_stuck_on': ['batt_heater'], 'payload_latchup': ['payload'], 'coating_degradation': ['face_px', 'face_mx', 'face_py', 'face_my', 'face_pz', 'face_mz']}
+
+# scale ailesinin kalibrasyon noktası (y' = y + s·(y − y_ref)); yalnız sıfırdan farklı olanlar.
+SCALE_REFERENCE = {'th.t_px': 25.0, 'th.t_mx': 25.0, 'th.t_py': 25.0, 'th.t_my': 25.0, 'th.t_pz': 25.0, 'th.t_mz': 25.0, 'th.t_batt': 25.0, 'th.t_obc': 25.0, 'th.t_payload': 25.0, 'th.t_rw': 25.0, 'pl.detector_temp': 25.0}

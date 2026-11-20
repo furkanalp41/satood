@@ -10,6 +10,8 @@ sim/.S_library_*
 sim/.trick/
 sim/trick.zip
 sim/RUN_*/log_*
+sim/RUN_*/host_*
+sim/RUN_*/events.json
 sim/RUN_*/S_*
 sim/RUN_*/*.header
 sim/RUN_*/*.csv
