@@ -132,7 +132,7 @@ Kancalar her saniye **baştan yazılır** (nötr, sonra etkin arızalar): arıza
 | C3 `rw_friction` | `CT_RW1/2/3` | `rw_friction_mult ×= 1 + (s − 1)·f` | **çarpan** (nötr değeri 1) |
 | C4 `heater_stuck_on` | `CT_BATT_HEATER` | `heater_stuck_on = 1` | — (süre) |
 | C5 `payload_latchup` | `CT_PAYLOAD` | `payload_extra_current += s·f` | A |
-| C6 `coating_degradation` | `CT_FACE_PX … MZ` | `face_alpha_mult ×= 1 + s·f` | artış oranı |
+| C6 `coating_degradation` | `CT_FACE_PX … MZ` | `face_alpha_darkening = 1 − (1 − d)(1 − s·f)` | kalan soğurma payının kaybı, s ∈ [0, 1] (T21b; eski `α·(1 + s)` +Z'de doyuyordu) |
 
 - Aynı bileşende iki arıza **birleşir** (çarpanlar çarpılır, akımlar toplanır).
 - **C2'de `k = 2`** (`battery_rint_per_fade`): iç direnç, kapasite kaybının iki katı oranında artar. Bu bir

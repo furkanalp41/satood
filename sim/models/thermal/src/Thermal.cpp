@@ -159,7 +159,8 @@ void Thermal::step(double dt, const EnvironmentOut& env, const AttitudeState& at
     for (int i = 0; i < TH_NODE_COUNT; ++i) q_ext[i] = power.heat_to_node[i];
     for (int f = 0; f < TH_FACE_COUNT; ++f) {
         const Vec3 n = Vec3::from(kFaceNormal[f]);
-        const double alpha = std::min(1.0, p.face_alpha[f] * faults.face_alpha_mult[f]);  // C6 hook
+        // C6 hook: the coating loses a fraction d of its remaining absorptance (T21b); never above 1, no clipping.
+        const double alpha = p.face_alpha[f] + faults.face_alpha_darkening[f] * (1.0 - p.face_alpha[f]);
         const double view = r_norm > satood::kREarth ? earth_view_factor(n.dot(nadir), r_norm) : 0.0;
         q_solar[f] =
             alpha * env.solar_flux * p.face_area[f] * std::max(0.0, n.dot(sun)) * (1.0 - env.eclipse);

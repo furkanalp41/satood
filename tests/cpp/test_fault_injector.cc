@@ -379,11 +379,11 @@ TEST(FaultInjector, ComponentFamiliesWriteTheirHooks) {
     EXPECT_DOUBLE_EQ(f.rw_friction_mult[1], 5.0);
     EXPECT_EQ(f.heater_stuck_on, 1);
     EXPECT_DOUBLE_EQ(f.payload_extra_current, 0.8);
-    EXPECT_DOUBLE_EQ(f.face_alpha_mult[TH_MX], 1.3);
+    EXPECT_DOUBLE_EQ(f.face_alpha_darkening[TH_MX], 0.3);
     // Everything else stays neutral.
     for (int k = 0; k < PANEL_COUNT; ++k) EXPECT_EQ(f.panel_eta_mult[k], k == PANEL_DEP ? 0.6 : 1.0) << k;
     for (int k = 0; k < RW_COUNT; ++k) EXPECT_EQ(f.rw_friction_mult[k], k == 1 ? 5.0 : 1.0) << k;
-    for (int k = 0; k < TH_FACE_COUNT; ++k) EXPECT_EQ(f.face_alpha_mult[k], k == TH_MX ? 1.3 : 1.0) << k;
+    for (int k = 0; k < TH_FACE_COUNT; ++k) EXPECT_EQ(f.face_alpha_darkening[k], k == TH_MX ? 0.3 : 0.0) << k;
     // The hooks are rewritten every second: when the faults end, nothing stale is left behind.
     inj.apply_component(200.0, f);
     EXPECT_TRUE(f.is_neutral());
@@ -409,6 +409,70 @@ TEST(FaultInjector, RampProfileReachesFullSeverityAfterTheRampTime) {
     EXPECT_DOUBLE_EQ(f.rw_friction_mult[0], 9.0);
     inj.apply_component(5000.0, f);
     EXPECT_DOUBLE_EQ(f.panel_eta_mult[PANEL_PX], 0.5);  // held after the ramp
+}
+
+// The tests below close the gaps the #77 mutation review found (T21b): ramps of C2, C5 and C6, per-face and
+// per-panel indexing, the battery resistance factor as a number, and the C6 combination rule.
+
+TEST(FaultInjector, BatteryLatchupAndCoatingRampToFullSeverityToo) {
+    auto ramp = [](FaultSpec s) {
+        s.profile = FP_RAMP;
+        s.p[0] = 400.0;
+        return s;
+    };
+    FaultInjector inj = injector({ramp(spec(FF_BATTERY_FADE, CT_BATTERY, 1000.0, -1.0, 0.2, 0)),
+                                  ramp(spec(FF_PAYLOAD_LATCHUP, CT_PAYLOAD, 1000.0, -1.0, 0.8, 1)),
+                                  ramp(spec(FF_COATING_DEGRADATION, CT_FACE_PZ, 1000.0, -1.0, 0.4, 2))});
+    ASSERT_EQ(inj.n_rejected, 0);
+    ComponentFaults f;
+    inj.apply_component(1100.0, f);  // a quarter of the ramp
+    EXPECT_DOUBLE_EQ(f.batt_capacity_mult, 1.0 - 0.2 * 0.25);
+    EXPECT_DOUBLE_EQ(f.batt_rint_mult, 1.0 + 2.0 * 0.2 * 0.25);
+    EXPECT_DOUBLE_EQ(f.payload_extra_current, 0.8 * 0.25);
+    EXPECT_DOUBLE_EQ(f.face_alpha_darkening[TH_PZ], 0.4 * 0.25);
+    inj.apply_component(1400.0, f);  // ramp complete
+    EXPECT_DOUBLE_EQ(f.batt_capacity_mult, 0.8);
+    EXPECT_DOUBLE_EQ(f.payload_extra_current, 0.8);
+    EXPECT_DOUBLE_EQ(f.face_alpha_darkening[TH_PZ], 0.4);
+}
+
+TEST(FaultInjector, BatteryResistanceGrowsByTwiceTheCapacityLoss) {
+    // k = 2 is a design value (literature: roughly 1 ... 4 depending on ageing mode; FAULT_SIGNATURES section 3).
+    // Checked as a number so that a changed default cannot pass unnoticed.
+    FaultInjector inj = injector({spec(FF_BATTERY_FADE, CT_BATTERY, 0.0, -1.0, 0.3, 0)});
+    EXPECT_EQ(inj.battery_rint_per_fade, 2.0);
+    ComponentFaults f;
+    inj.apply_component(1.0, f);
+    EXPECT_DOUBLE_EQ(f.batt_capacity_mult, 0.7);
+    EXPECT_DOUBLE_EQ(f.batt_rint_mult, 1.6);
+}
+
+TEST(FaultInjector, EachFaceAndEachPanelTargetHitsOnlyItself) {
+    for (int face = 0; face < TH_FACE_COUNT; ++face) {
+        FaultInjector inj = injector({spec(FF_COATING_DEGRADATION, CT_FACE_PX + face, 0.0, -1.0, 0.5, 0)});
+        ComponentFaults f;
+        inj.apply_component(1.0, f);
+        for (int k = 0; k < TH_FACE_COUNT; ++k)
+            EXPECT_EQ(f.face_alpha_darkening[k], k == face ? 0.5 : 0.0) << "target face " << face << ", face " << k;
+    }
+    for (int panel = 0; panel < PANEL_COUNT; ++panel) {
+        FaultInjector inj = injector({spec(FF_SOLAR_DEGRADATION, CT_PANEL_PX + panel, 0.0, -1.0, 0.5, 0)});
+        ComponentFaults f;
+        inj.apply_component(1.0, f);
+        for (int k = 0; k < PANEL_COUNT; ++k)
+            EXPECT_EQ(f.panel_eta_mult[k], k == panel ? 0.5 : 1.0) << "target panel " << panel << ", panel " << k;
+    }
+}
+
+TEST(FaultInjector, CoatingDarkeningCombinesAndStaysAFraction) {
+    // Two faults on one face: 1 - (1 - 0.5)(1 - 0.2) = 0.6, never above 1. Severity above 1 is rejected.
+    FaultInjector inj = injector({spec(FF_COATING_DEGRADATION, CT_FACE_PY, 0.0, -1.0, 0.5, 0),
+                                  spec(FF_COATING_DEGRADATION, CT_FACE_PY, 0.0, -1.0, 0.2, 1)});
+    ComponentFaults f;
+    inj.apply_component(1.0, f);
+    EXPECT_DOUBLE_EQ(f.face_alpha_darkening[TH_PY], 0.6);
+    FaultInjector bad = injector({spec(FF_COATING_DEGRADATION, CT_FACE_PZ, 0.0, -1.0, 1.2, 0)});
+    EXPECT_EQ(bad.n_rejected, 1);
 }
 
 TEST(FaultInjector, TwoFaultsOnTheSameComponentCombine) {

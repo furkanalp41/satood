@@ -123,7 +123,8 @@ public:
     double rw_friction_mult[RW_COUNT];    /* (--) rw_friction: 1 = healthy */
     int heater_stuck_on;                  /* (--) heater_stuck_on: 0 = healthy */
     double payload_extra_current;         /* (A) payload_latchup: 0 = healthy */
-    double face_alpha_mult[TH_FACE_COUNT]; /* (--) coating_degradation: 1 = healthy */
+    double face_alpha_darkening[TH_FACE_COUNT]; /* (--) coating_degradation: fraction d of the remaining
+                                                   absorptance lost, alpha' = alpha + d (1 - alpha); 0 = healthy */
 
     ComponentFaults() { reset(); }
     void reset() {
@@ -133,12 +134,12 @@ public:
         for (double& m : rw_friction_mult) m = 1.0;
         heater_stuck_on = 0;
         payload_extra_current = 0.0;
-        for (double& m : face_alpha_mult) m = 1.0;
+        for (double& d : face_alpha_darkening) d = 0.0;
     }
     bool is_neutral() const {
         for (double m : panel_eta_mult) if (m != 1.0) return false;
         for (double m : rw_friction_mult) if (m != 1.0) return false;
-        for (double m : face_alpha_mult) if (m != 1.0) return false;
+        for (double d : face_alpha_darkening) if (d != 0.0) return false;
         return batt_capacity_mult == 1.0 && batt_rint_mult == 1.0 && heater_stuck_on == 0 &&
                payload_extra_current == 0.0;
     }

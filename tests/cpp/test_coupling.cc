@@ -296,13 +296,13 @@ TEST(Coupling, EpsToThermal_StuckHeaterHeatsTheBattery) {
 // Thermal -> EPS: panel eta(T), battery resistance R(T).
 
 TEST(Coupling, ThermalToEps_HotterSunFaceLowersDeployableEfficiency) {
-    // C6 coating degradation x1.5 on +Z warms the +Z face; the deployable array takes its cell temperature from
+    // C6 coating degradation (fully darkened: alpha 0.88 -> 1) on +Z warms the +Z face; the deployable array takes its cell temperature from
     // TH_PZ (THERMAL_MODEL, no node of its own), so its efficiency drops by eta_T * dT (eta_T < 0).
     const double t_end = 1500.0;
     const std::vector<Row> ref = run(nullptr, t_end);
     const std::vector<Row> hot = run(
         [](Spacecraft& sc) {
-            sc.component_fault_hook = [](double, ComponentFaults& f) { f.face_alpha_mult[TH_PZ] = 1.5; };
+            sc.component_fault_hook = [](double, ComponentFaults& f) { f.face_alpha_darkening[TH_PZ] = 1.0; };
         },
         t_end);
     Spacecraft probe;

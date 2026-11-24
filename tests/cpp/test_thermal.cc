@@ -259,7 +259,7 @@ TEST(Thermal, ThermostatHysteresisAndHeaterStuckOn) {
 
 TEST(Thermal, CoatingHookNeutralByDefaultAndWarmsFace) {
     Rig a, b;
-    b.faults.face_alpha_mult[TH_PX] = 0.7;
+    b.faults.face_alpha_darkening[TH_PX] = 0.3;
     b.faults.reset();  // perturbed then reset == default
     for (int k = 0; k < 6000; ++k) {
         for (Rig* r : {&a, &b}) {
@@ -272,16 +272,17 @@ TEST(Thermal, CoatingHookNeutralByDefaultAndWarmsFace) {
         for (int c = 0; c < CH_COUNT; ++c) ASSERT_EQ(a.meas.value[c], b.meas.value[c]);
     }
 
-    // C6 coating degradation on a sunlit face: alpha x 1.3 -> the face runs warmer.
+    // C6 coating degradation on a sunlit face: half of the remaining absorptance lost -> the face runs warmer.
     Rig ok, hot;
-    hot.faults.face_alpha_mult[TH_PX] = 1.3;
+    hot.faults.face_alpha_darkening[TH_PX] = 0.5;
     for (Rig* r : {&ok, &hot}) {
         r->att.sun_b[0] = 1.0;
         r->att.sun_b[2] = 0.0;
         r->nominal_heat();
         for (int k = 0; k < 6000; ++k) r->step();
     }
-    EXPECT_NEAR(hot.th.q_solar[TH_PX] / ok.th.q_solar[TH_PX], 1.3, 1e-12);
+    const double alpha = ok.th.p.face_alpha[TH_PX];
+    EXPECT_NEAR(hot.th.q_solar[TH_PX] / ok.th.q_solar[TH_PX], (alpha + 0.5 * (1.0 - alpha)) / alpha, 1e-12);
     EXPECT_GT(hot.th.temp[TH_PX], ok.th.temp[TH_PX] + 5.0);
 }
 
