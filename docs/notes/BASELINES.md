@@ -55,3 +55,5 @@ skor serisi) çalıştığını ve sürelerini gösterir. Anlamlı karşılaşt�
 
 ## Bilinen ortam notu
 LightGBM macOS'ta `libomp` ister (`brew install libomp`); T41 kullanmıyor, T44'te gerekecek. CI (Linux) etkilenmez.
+
+Derin denetimsiz dedektörler (LSTM-AE, T42; Transformer-AE, T43) aynı `Detector` arayüzüne uyar: [AUTOENCODERS.md](AUTOENCODERS.md).
