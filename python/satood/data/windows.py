@@ -73,6 +73,7 @@ class WindowDataset:
         self.L, self.stride, self.warmup_s = L, stride, warmup_s
         self.channel_idx = select_channels(channels)
         self.channels = [CHANNEL_NAMES[j] for j in self.channel_idx]
+        self.normalizer_meta = dict(normalizer.meta)  # model checkpoint'leri hangi istatistiklerle eğitildiğini saklar
         self.runs: list[_Run] = []
         run_of, end_of = [], []
         for rid in run_ids:
@@ -94,6 +95,11 @@ class WindowDataset:
 
     def __len__(self) -> int:
         return len(self._end_of)
+
+    def run_indices(self, run_ids: list[str]) -> np.ndarray:
+        """Verilen koşuların pencere indeksleri (koşu düzeyinde alt küme; ör. iç doğrulama ayrımı)."""
+        wanted = [k for k, r in enumerate(self.runs) if r.run_id in set(run_ids)]
+        return np.flatnonzero(np.isin(self._run_of, wanted))
 
     def __getitem__(self, i: int) -> Window:
         run = self.runs[self._run_of[i]]
