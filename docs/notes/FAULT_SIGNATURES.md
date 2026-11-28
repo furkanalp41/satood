@@ -118,12 +118,13 @@ gövdeye birkaç yüzde kelvin yansır.
 | 0,60 | 0,400 | −0,145 | −0,15 K | 0,399 | +0,71 K |
 
 **Hedefler (karar: Büşra, 2026-11-24).** Güneş yöneliminde gövde paneli +X ve +Y neredeyse hiç güneş görmez
-(iki yörünge ortalaması 0,06 W ve 0,008 W); %60 bozulma iki yörüngede SoC'yi 5×10⁻⁵'ten az değiştirir. Böyle bir arıza etiketli ama
+(iki yörünge ortalaması 0,06 W ve 0,008 W); %60 bozulmada koşu boyunca en büyük |ΔSoC| 10⁻⁴'ten az (+X 9,2×10⁻⁵, +Y 1,8×10⁻⁵; #81 incelemesi). Böyle bir arıza etiketli ama
 izsiz bir koşu olur ve E1/E4 skorlarını yapay olarak düşürür (§1.3'teki ×2 sürtünme gerekçesiyle aynı). Kampanya
 (T22) yalnız **−Y ve açılır diziyi** örnekler: `faults.yaml` `campaign_targets: [panel_my, panel_dep]`. Hedef listesi
 `ComponentId` sırasını taşıdığı için değişmedi; enjektör dördünü de kabul eder. −Y'nin izi yalnız görüntüleme
 pencerelerinde görünür (nadir yöneliminde güneşe döner): arıza son pencereden sonra başlarsa iki yörüngede iz
-bırakmayabilir; E4 (hedef transferi) için bilerek zor bir hedef.
+bırakmayabilir. Aile içi türdeşlikte (T31) bilinmeli: aynı aile, hedefe göre güçlü (açılır dizi) ya da zayıf (−Y) iz
+bırakır. (E4 hedef transferi yalnız sensör gruplarını kapsar, bileşen hedefleri E4'e girmez.)
 
 ## 3. C2 `battery_fade` — batarya kapasite kaybı + iç direnç artışı
 
@@ -184,7 +185,7 @@ temizlenir; kanca sürdükçe güç gelince akım döner.
 
 **SAFE↔NOMINAL salınımı (PAYLOAD_MODEL'deki açık soru).** Ölçüldü: 1,5 A, altı yörünge: SAFE'e giriş 13 536 s (SoC
 tahmini 0,30), çıkış 21 493 s (0,62), yeniden giriş 30 910 s. Salınım **var ama yavaş**: SoC histerezisi (0,30 / 0,60)
-döngüyü yörüngeler uzunluğuna çeker; iki yörüngelik veri kümesi koşusunda hiç SAFE yoktur. 0,8 A'de altı yörüngede
+döngüyü yörüngeler uzunluğuna çeker; iki yörüngelik koşuda (tohum 1, başlangıç SoC 0,8) hiç SAFE yoktur. 0,8 A'de altı yörüngede
 SAFE yok. C5 en güçlü izli aile (faydalı yük sıcaklığı 40 σ'nın üstünde).
 
 ## 6. C6 `coating_degradation` — kaplama bozulması
@@ -228,7 +229,7 @@ Yüz sıcaklıklarının σ_ref'i 0,2 K: +Y ve +X'te alt uç zor, −X'te üst u
 | `…StuckHeaterDrawsFullPowerHeatsTheBatteryAndReleasesAtTheEnd` | ısıtıcı yükü sürekli 3 W, batarya bandın > 10 K üstünde, SoC düşer, arıza bitince 0 W |
 | `…LatchupDrawsSeverityTimesBusVoltageAndHeatsThePayload` | fazla yük = s · V_bus (1e-9), faydalı yük ve dedektör > 10 s K, SoC düşer (20 tohum) |
 | `…StrongLatchupCyclesSafeModeOnAnOrbitTimescale` | 1,5 A: iki yörüngede SAFE yok, sonra ≥ 2 giriş, aralarında > 1 yörünge; SAFE'te faydalı yük gücü 0 |
-| `…CoatingDegradationWarmsTheFaceInProportionWithoutSaturating` | q_solar oranı α'/α (1e-12); ısınma s'de tekdüze ve doğrusala yakın (s = 0,5 / 0,1 → 5 ± 0,5) |
+| `…CoatingDegradationWarmsTheFaceInProportionWithoutSaturating` | q_solar oranı α'/α (1e-12); ısınma s'de tekdüze ve doğrusala yakın (s = 0,5 / 0,1 → 5 ± 0,5); −X s = 0,3'te > 2 K |
 | `…CoatingRampBuildsUpAndCostsTheDeployableEtaT` | rampanın dörtte birinde etki < %25; açılır dizi gücü 1 + η_T ΔT (2e-4) |
 | `…LatchupEffectEndsWithTheFault` | arıza bitince faydalı yük yükü referansla bit-aynı |
 | `FaultInjector.BatteryLatchupAndCoatingRampToFullSeverityToo` · `…BatteryResistanceGrowsByTwiceTheCapacityLoss` · `…EachFaceAndEachPanelTargetHitsOnlyItself` · `…CoatingDarkeningCombinesAndStaysAFraction` | #77 incelemesinde kaçan eşleme mutasyonları |
@@ -246,4 +247,8 @@ artık yakalanıyor.
   ilk dakikalarda iz bırakmaz.
 - C2'nin büyüklüğü k varsayımına bağlıdır (§3); R0 ve R_ct tek çarpanla ölçekleniyor.
 - C6'nın etkisi yüze göre bir mertebe değişir; aile içi türdeşlik (T31) ve E4 yorumunda bilinmeli.
-- C5'in SAFE döngüsü iki yörüngeden uzun koşularda ortaya çıkar; v1 veri kümesinde (11 400 s) görülmez.
+- C5'in SAFE döngüsü iki yörüngeden uzun koşularda ortaya çıkar; ölçüm tohum 1 ve başlangıç SoC 0,8 içindir.
+  **Üst uç SAFE eşiğine yakın:** Furkan 1,5 A'yi altı yörünge düzleminde, iki başlangıç anında, üç tohumda (72 koşu)
+  koşturdu: iki yörüngede SAFE yok, ama en düşük SoC 0,366 (LTAN 12:00; eşik 0,30). Başlangıç SoC'si 0,8'in altında
+  ya da E5'in yoğun görüntüleme takviminde 1,5 A'lik bir latch-up SAFE'e götürebilir; bu durumda arıza mod
+  yöneticisine ulaşmış olur. Aralık daraltılmadı; T22 SAFE girişini koşu üstverisine yazacak (#81 incelemesi).

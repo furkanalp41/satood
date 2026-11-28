@@ -11,7 +11,8 @@
 //                                                  isolated: no face sees it
 //   C2 battery_fade        capacity x (1 - s), resistance x (1 + k s)
 //                                               -> charge-voltage step R0 I at the onset; the coulomb counter (nominal
-//                                                  capacity) drifts from the true SoC by s / (1 - s) of the charge moved;
+//                                                  capacity) drifts from the true SoC by s / (1 - s) of the charge
+//                                                  moved;
 //                                                  more battery heat
 //   C4 heater_stuck_on     heater on           -> full heater power for the whole fault, battery far above the
 //                                                  thermostat band, less charge; back to the thermostat afterwards
@@ -226,11 +227,13 @@ TEST(PowerFaultSignature, BatteryFadeHeatsTheBatteryAndTheResistanceFactorSetsTh
         const std::vector<Row> b = run({fault(FF_BATTERY_FADE, CT_BATTERY, s)}, kEclipse1Out, 1, k);
         step[k] = at(b, kOnset).batt_voltage - at(ref, kOnset).batt_voltage;
         auto heat = [](const Row& r) { return r.heat_batt; };
-        const double ratio = mean(b, kEclipse1In + 30, kEclipse1Out, heat) / mean(ref, kEclipse1In + 30, kEclipse1Out, heat);
+        const double ratio =
+            mean(b, kEclipse1In + 30, kEclipse1Out, heat) / mean(ref, kEclipse1In + 30, kEclipse1Out, heat);
         EXPECT_GT(ratio, 1.0 + 0.8 * k * s) << "k " << k;
         EXPECT_LT(ratio, 1.0 + 1.0 * k * s) << "k " << k;
         auto t_batt = [](const Row& r) { return r.temp[TH_BATT]; };
-        EXPECT_GT(mean(b, kEclipse1In, kEclipse1Out, t_batt), mean(ref, kEclipse1In, kEclipse1Out, t_batt)) << "k " << k;
+        EXPECT_GT(mean(b, kEclipse1In, kEclipse1Out, t_batt), mean(ref, kEclipse1In, kEclipse1Out, t_batt))
+            << "k " << k;
     }
     EXPECT_NEAR(step[2] / step[1], 2.0, 0.05);
     EXPECT_NEAR(step[3] / step[1], 3.0, 0.1);
@@ -248,7 +251,9 @@ TEST(PowerFaultSignature, StuckHeaterDrawsFullPowerHeatsTheBatteryAndReleasesAtT
     double t_max = -99.0, t_max_ref = -99.0;
     for (size_t k = 0; k < h.size(); ++k) {
         const Row& r = h[k];
-        if (r.t > kOnset + 1.0 && r.t <= t_end) ASSERT_EQ(r.load_power[LOAD_HEATER], heater) << r.t;  // one interval late
+        if (r.t > kOnset + 1.0 && r.t <= t_end) {  // one interval late
+            ASSERT_EQ(r.load_power[LOAD_HEATER], heater) << r.t;
+        }
         t_max = std::max(t_max, r.temp[TH_BATT]);
         t_max_ref = std::max(t_max_ref, ref[k].temp[TH_BATT]);
     }
@@ -319,6 +324,11 @@ TEST(PowerFaultSignature, CoatingDegradationWarmsTheFaceInProportionWithoutSatur
     }
     EXPECT_GT(warming[0], 0.1);
     EXPECT_GT(warming[1], warming[0]);
+    // -X never sees the Sun but sees Earth albedo and IR; its low-alpha VDA tape (0.12) triples its absorptance at
+    // s = 0.3, the largest effect of the family (FAULT_SIGNATURES section 6: +3.4 K mean, +12.9 K peak).
+    const std::vector<Row> mx = run({fault(FF_COATING_DEGRADATION, CT_FACE_MX, 0.3)}, kRun);
+    auto t_mx = [](const Row& r) { return r.temp[TH_MX]; };
+    EXPECT_GT(mean(mx, kRun - kOrbit, kRun, t_mx) - mean(ref, kRun - kOrbit, kRun, t_mx), 2.0);
     EXPECT_GT(warming[2], warming[1]);
     EXPECT_NEAR(warming[2] / warming[0], 5.0, 0.5);  // close to linear in s
 }
