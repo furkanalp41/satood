@@ -55,7 +55,7 @@ kazançla anlamlı iyileşme yok → sınır geometrik (aşağıda). En basit ay
 
 | Durum (Trick, RUN_nominal, 500 km SSO, LTAN 10:30) | Gerçek yönelim hatası |
 |---|---|
-| **SIM-04** yakınsama (başlangıç hatası 165°) | 52 s'de < 1° |
+| **SIM-04** yakınsama (başlangıç hatası 165°) | 69 s'de < 1° (dönüş hızı sınırından önce 52 s) |
 | Güneşte sürekli rejim | medyan **0,28°**, p99 **0,61°** |
 | Tutulmada (yalnız manyetometre) | en fazla **0,78°** |
 
