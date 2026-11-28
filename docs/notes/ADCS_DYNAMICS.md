@@ -33,7 +33,7 @@ türev süreksizleşir ve RK4 o anlarda birinci mertebeye düşerdi; bedeli sın
 | Teker eksenleri | gövde x, y, z | 3 dik teker (en basit tam kontrol düzeni) |
 | I_w | 1,6×10⁻⁵ kg·m² | ~10 mN·m·s momentum @ ~6000 rpm — CubeSat tekerlerinde tipik sınıf |
 | τ_max / Ω_max | 1 mN·m / 628,3 rad/s (6000 rpm) | aynı sınıfın tipik değerleri; `adcs.rw*_speed` kanal aralığı ±630 rad/s |
-| Sürtünme | c_v = 1×10⁻⁸ N·m·s, c_c = 2×10⁻⁶ N·m, ε = 1 rad/s | 600 rad/s'de ~8 μN·m (motor sınırının ~%1'i); C3 arızası bunu ×2–×10 büyütür |
+| Sürtünme | c_v = 1×10⁻⁸ N·m·s, c_c = 2×10⁻⁶ N·m, ε = 1 rad/s | 600 rad/s'de ~8 μN·m (motor sınırının ~%1'i); C3 arızası bunu ×5–×50 büyütür |
 | k_t, I_idle | 4×10⁻³ N·m/A, 0,03 A | tam torkta ~0,28 A/teker; `adcs.rw*_current` aralığı [0, 0,4] A |
 | MTQ | m_max = 0,2 A·m², 0,2 W/eksen (tam dipolde) | `adcs.mtq_*_cmd` aralığı |
 | Artık dipol | 1×10⁻³ A·m² (her eksen) | küçük uydular için 10⁻³–10⁻² A·m² mertebesi varsayımı; alt sınır seçildi |

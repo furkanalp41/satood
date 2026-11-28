@@ -11,7 +11,9 @@ families:
   - {code: 7,  name: solar_degradation,   layer: component, profile: [step, ramp], severity: [0.10, 0.60], unit: fraction,
      targets: [panel_px, panel_py, panel_my, panel_dep]}
   - {code: 8,  name: battery_fade,        layer: component, profile: step,         severity: [0.10, 0.40], unit: fraction, targets: [battery]}
-  - {code: 9,  name: rw_friction,         layer: component, profile: [step, ramp], severity: [2.0, 10.0],  unit: multiplier,
+  # rw_friction: x5 ... x50 (T21a, 2026-11-20). x2 ... x10 neredeyse iz bırakmıyordu (motor akımı < 0,7 sigma);
+  # x100'de Z tekerinde yönelim kaybı SAFE'e götürüyor. Ölçümler: docs/notes/FAULT_SIGNATURES.md.
+  - {code: 9,  name: rw_friction,         layer: component, profile: [step, ramp], severity: [5.0, 50.0],  unit: multiplier,
      targets: [rw1, rw2, rw3]}
   - {code: 10, name: heater_stuck_on,     layer: component, profile: step,         duration_s: [1800, 8000], targets: [batt_heater]}
   - {code: 11, name: payload_latchup,     layer: component, profile: step,         severity: [0.3, 1.5],   unit: A, targets: [payload]}

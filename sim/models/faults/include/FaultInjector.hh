@@ -51,8 +51,9 @@ public:
     // several faults active the one with the earliest onset is reported (ties: lowest index).
     void label(double t, TelemetryBus& bus) const;
 
-    // ("shutdown"): the event list of the run as JSON at events_path (one object per valid spec; t_end clipped
-    // to t_run_end). Returns false if the file cannot be written; true without writing if events_path is empty.
+    // ("shutdown"): the event list of the run as JSON at events_path (one object per valid spec that became
+    // active before t_run_end; t_end clipped to t_run_end). Returns false if the file cannot be written; true
+    // without writing if events_path is empty.
     bool write_events(double t_run_end) const;
     std::string events_json(double t_run_end) const;
 

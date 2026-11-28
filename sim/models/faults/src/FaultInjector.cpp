@@ -199,6 +199,7 @@ std::string FaultInjector::events_json(double t_run_end) const {
     for (int i = 0; i < n_specs; ++i) {
         if (!valid_[i]) continue;
         const FaultSpec& s = specs[i];
+        if (s.t_onset >= t_run_end) continue;  // would start after the run: never active, never labelled
         const double t_end = s.t_end < 0.0 || s.t_end > t_run_end ? t_run_end : s.t_end;
         char buf[640];
         std::snprintf(buf, sizeof buf,
