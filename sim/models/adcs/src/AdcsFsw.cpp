@@ -39,7 +39,7 @@ AdcsFsw::AdcsFsw()
     : inertia{{0.12, 0.0, 0.0}, {0.0, 0.13, 0.0}, {0.0, 0.0, 0.04}},
       wheel_axis{{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}}, wheel_inertia(1.6e-5),
       wheel_torque_max(1.0e-3), mtq_dipole_max(0.2), est_kp(0.05), est_ki(6.0e-4), est_w_sun(1.0),
-      est_w_mag(0.3), est_min_vector_angle(25.0 * 3.14159265358979323846 / 180.0), ctrl_wn(0.1), ctrl_zeta(0.8), dump_gain(5.0e-3), bdot_gain(1.0e5), bdot_window(1.0),
+      est_w_mag(0.3), est_min_vector_angle(25.0 * 3.14159265358979323846 / 180.0), ctrl_wn(0.1), ctrl_zeta(0.8), ctrl_slew_rate_max(0.06), dump_gain(5.0e-3), bdot_gain(1.0e5), bdot_window(1.0),
       detumble_on_rate(0.1), detumble_off_rate(0.02), sun_axis_b{0, 0, 1}, sun_secondary_b{1, 0, 0},
       boresight_b{0, 0, -1}, ram_b{1, 0, 0}, initialized(0), ctrl_mode(ADCS_CTRL_POINTING), q_est{1, 0, 0, 0},
       bias_est{0, 0, 0}, w_est{0, 0, 0}, w_prop{0, 0, 0}, q_ref{1, 0, 0, 0}, w_ref{0, 0, 0}, att_err(0.0),
@@ -161,7 +161,14 @@ void AdcsFsw::step(double dt, const EnvironmentOut& env, const ModeCommand& mode
         for (int r = 0; r < 3; ++r)
             for (int c = 0; c < 3; ++c) j.m[r][c] = inertia[r][c];
         const double wn2 = ctrl_wn * ctrl_wn;
-        const Vec3 ev = q_err.vec(), w_err = w_hat - w_ref_b;
+        // Rate-limited slew. Far from the target the PD law settles at the rate where its two terms cancel,
+        // kp |e| = kd |w|, i.e. w = wn |e| / zeta: 0.125 rad/s for a 180 deg error, more than the wheels can
+        // absorb (h_max / J = 0.077 rad/s) and above the detumble threshold. Saturating the error vector caps
+        // that rate at ctrl_slew_rate_max; near the target (|e| below the cap) the law is unchanged.
+        Vec3 ev = q_err.vec();
+        const double e_cap = ctrl_slew_rate_max * ctrl_zeta / ctrl_wn, e_norm = ev.norm();
+        if (e_norm > e_cap) ev = ev * (e_cap / e_norm);
+        const Vec3 w_err = w_hat - w_ref_b;
         const Vec3 kp{2.0 * j.m[0][0] * wn2, 2.0 * j.m[1][1] * wn2, 2.0 * j.m[2][2] * wn2};
         const Vec3 kd{2.0 * ctrl_zeta * ctrl_wn * j.m[0][0], 2.0 * ctrl_zeta * ctrl_wn * j.m[1][1],
                       2.0 * ctrl_zeta * ctrl_wn * j.m[2][2]};

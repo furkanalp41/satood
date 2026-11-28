@@ -27,6 +27,10 @@ gibi görünür. İntegre edilseydi: tutulma başına **15–48°** ıraksama (3
 ```
 τ = −K_p e_q − K_d (ω̂ − ω_ref) + ω̂ × (J ω̂ + h_w),   K_p = 2 J ω_n²,  K_d = 2 ζ ω_n J,   u_teker = −Aᵀ τ
 ```
+**Dönüş hızı sınırı:** PD yasasına giren hata vektörü `|e_q| ≤ ω_dönüş ζ / ω_n` olacak biçimde kırpılır (yönü korunur).
+Hedeften uzakta PD yasası iki teriminin birbirini götürdüğü hızda oturur: `ω = ω_n |e_q| / ζ`, 180°'lik hatada
+0,125 rad/s. Bu hem detumble eşiğinin (0,1 rad/s) hem tekerlerin taşıyabildiği hızın (`h_max / J` = 0,077 rad/s)
+üstündedir. Kırpma bu hızı `ω_dönüş` = 0,06 rad/s'de tutar; hedefe yakınken (hata ≲ 57°) yasa değişmez.
 **Momentum boşaltma:** `m = k/|B|² (h_w × B)` ⇒ MTQ torku `−k h_w⊥`; dipol doygunluğu yönü koruyarak ölçeklenir.
 **Detumble (B-dot):** |ω̂| > 0,1 rad/s (çıkış < 0,02, histerezis) iken `m = −k_b Ḃ_m` (Ḃ 1 s'lik farkla), tekerler 0.
 
@@ -34,8 +38,9 @@ gibi görünür. İntegre edilseydi: tutulma başına **15–48°** ıraksama (3
 
 | Parametre | Değer | Gerekçe |
 |---|---|---|
-| ω_n, ζ | 0,1 rad/s, 0,8 | ~60 s yerleşme; tam torkta tepe dönüş hızı τ_max/K_d ≈ 0,048 rad/s |
-| Detumble eşiği | 0,1 / 0,02 rad/s | kontrollü dönüşün tepe hızının üstünde (yanlış tetikleme yok — testli) |
+| ω_n, ζ | 0,1 rad/s, 0,8 | ~60 s yerleşme |
+| Dönüş hızı sınırı ω_dönüş | 0,06 rad/s (3,4°/s) | teker momentum kapasitesinin %78'i (`h_max / J_y` = 0,077 rad/s), detumble eşiğinin %60'ı; 180° dönüş ~65 s, 90 s'lik dönüş payının içinde |
+| Detumble eşiği | 0,1 / 0,02 rad/s | dönüş hızı sınırının üstünde; altı yörünge düzleminde yanlış tetikleme yok (`System.NominalRunIsHealthyOnEveryOrbitPlane`) |
 | K_p (kestirim) | 0,05 rad/s | ~20 s bant: güneş sensörü gürültüsünü (0,24°) bastırır |
 | K_i | 6×10⁻⁴ | ≈ (K_p/2)²; bias ~1 dk'da yakalanır (adım bias arızası testi) |
 | w_s, w_m | 1,0, 0,3 | güneş sensörü (0,24°) manyetometreden daha doğru (gürültü ~0,3°/örnek + kalibrasyon artığı) |
@@ -50,7 +55,7 @@ kazançla anlamlı iyileşme yok → sınır geometrik (aşağıda). En basit ay
 
 | Durum (Trick, RUN_nominal, 500 km SSO, LTAN 10:30) | Gerçek yönelim hatası |
 |---|---|
-| **SIM-04** yakınsama (başlangıç hatası 165°) | 52 s'de < 1° |
+| **SIM-04** yakınsama (başlangıç hatası 165°) | 69 s'de < 1° (dönüş hızı sınırından önce 52 s) |
 | Güneşte sürekli rejim | medyan **0,28°**, p99 **0,61°** |
 | Tutulmada (yalnız manyetometre) | en fazla **0,78°** |
 
@@ -110,3 +115,26 @@ bildiride tartışılmalı.
 ## Sınırlamalar
 Uydu üstü manyetik/güneş modeli kusursuz (gerçekte IGRF model hatası); yıldız izleyici yok; ölçek/hizasızlık
 kalibrasyonu yok; tekerler arası güç/sıcaklık etkisi yok; MEKF (SIM-15) esnek hedef olarak kaldı.
+
+## Dönüş hızı sınırı neden eklendi (2026-11-20)
+
+Bu notun ilk hali "tam torkta tepe dönüş hızı τ_max/K_d ≈ 0,048 rad/s" diyordu. Yanlıştı: tork doygunluğu hızı
+sınırlamaz, yalnız ivmeyi sınırlar; hız PD dengesinde `ω_n |e_q| / ζ`'ye kadar çıkar. Nominal yörüngede (LTAN 10:30)
+güneş–nadir dönüşü ~100° olduğu için tepe hız 0,095 rad/s'de, detumble eşiğinin **%5 altında** kalıyordu ve duman
+testi yalnız bu yörüngeyi koşturduğu için sorun görünmüyordu. T21a'da arıza şiddet aralığı farklı yörünge
+düzlemlerinde sınanırken ortaya çıktı (hepsi **arızasız** koşu, 5 tohum × 2 yörünge):
+
+| LTAN | β | Önce: en büyük \|ω\| | Önce: teker hızı | Önce: sonuç | Sonra: \|ω\| | Sonra: teker hızı | Sonra: en uzun dönüş |
+|---|---|---|---|---|---|---|---|
+| 12:00 | +2,9° | 0,075 rad/s | 631 rad/s (**doygun**) | çekim tam | 0,058 | 397 rad/s | 45 s |
+| 10:30 | −17,4° | 0,082 | 630 (**doygun**) | çekim tam | 0,059 | 400 | 49 s |
+| 09:00 | −36,5° | 0,091 | 630 (**doygun**) | çekim tam | 0,060 | 399 | 54 s |
+| 07:30 | −52,5° | 0,100 | 606 | **detumble, SAFE 947 s** | 0,060 | 386 | 61 s |
+| 06:00 | −59,6° | 0,101 | 556 | **detumble, SAFE 1118 s, çekim yok** | 0,061 | 336 | 65 s |
+| 18:00 | +74,4° | 0,074 | 473 | çekim tam | 0,058 | 397 | 44 s |
+
+Yani sınır olmadan (a) nominal koşuda bile bir teker her dönüşte hız sınırına dayanıyordu, (b) E5'in test koşulları
+olan |β| = 50–60° düzlemlerinde arızasız koşu yönelimi kaybedip SAFE'e giriyordu. Sınırla birlikte altı düzlemin
+hepsinde çekim tam (2 × 300 s), SAFE ve detumble yok, çekim sırasındaki en büyük yönelim hatası 1,1°.
+Bedeli: dönüşler 38–42 s yerine 44–65 s sürüyor (dönüş payı 90 s). Nominal telemetri ilk dönüşten (t = 410 s)
+itibaren değişti; veri kümesi henüz üretilmediği için geriye dönük bir etkisi yok.

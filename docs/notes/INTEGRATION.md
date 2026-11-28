@@ -68,7 +68,7 @@ birikir. Enjektör her kanalı o kanalın sensör hızında bozmalı (kanca `slo
 | FI-07 (sistem) | boş arıza kancaları tek biti değiştirmez |
 | Kanal aralıkları | ısınma sonrası her kanal `channels.yaml` aralığında (5 σ_ref pay) ve hiçbiri sabit değil |
 
-Nominal koşu (Trick, tohum 1): SoC 0,80 → 0,99; batarya ısıtıcısı görev oranı %7,3; SIM-04 52 s; güneşte yönelim
+Nominal koşu (Trick, tohum 1): SoC 0,80 → 0,99; batarya ısıtıcısı görev oranı %7,3; SIM-04 69 s; güneşte yönelim
 hatası medyan 0,29°, p99 0,62°.
 
 **Kanal aralığı güncellemeleri** (nominal zarf artık dönüşleri de içeriyor): `adcs.gyro_*` ±0,05 → ±0,1 rad/s

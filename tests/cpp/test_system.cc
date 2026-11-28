@@ -313,3 +313,39 @@ TEST(System, EveryChannelIsAliveAndInsideItsNominalRangeAfterWarmUp) {
         EXPECT_GT(hi, lo) << m.name << " never changes";
     }
 }
+
+TEST(System, NominalRunIsHealthyOnEveryOrbitPlane) {
+    // The operational-shift experiment (E5) moves the orbit plane: LTAN 12:00 ... 06:00 and 18:00, |beta| from 3 to
+    // 74 deg. The slew between Sun pointing and nadir pointing grows with it: about 100 deg at LTAN 10:30, almost
+    // 180 deg at 06:00. Far from the target the PD law settles at the rate where its two terms cancel,
+    // w = wn |e| / zeta, up to 0.125 rad/s: above the detumble threshold (0.1 rad/s) and above what the wheels
+    // can absorb (h_max / J = 0.077 rad/s). Without a limit the nominal run saturated a wheel on every slew, and at
+    // LTAN 07:30 and 06:00 the flight software fell into detumble, lost pointing for minutes and entered SAFE -
+    // with no fault at all. AdcsFsw::ctrl_slew_rate_max caps the slew rate; every plane must now be healthy.
+    for (double ltan : {12.0, 10.5, 9.0, 7.5, 6.0, 18.0}) {
+        Spacecraft sc;
+        sc.environment.ltan_hours = ltan;
+        sc.init();
+        double rate_max = 0.0, speed_max = 0.0, imaging_err_max = 0.0;
+        int imaging = 0, detumble = 0;
+        while (sc.time() < kRun - 1e-9) {
+            sc.advance();
+            const double* w = sc.adcs_dyn.w_b;
+            rate_max = std::max(rate_max, std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]));
+            for (double speed : sc.adcs_dyn.wheel_speed) speed_max = std::max(speed_max, std::fabs(speed));
+            detumble += sc.adcs_fsw.ctrl_mode != ADCS_CTRL_POINTING;
+            if (!sc.slow_frame()) continue;
+            ASSERT_NE(sc.mode_manager.mode, MODE_SAFE) << "LTAN " << ltan << " t = " << sc.time();
+            if (sc.payload.state == PL_IMAGING) {
+                ++imaging;
+                imaging_err_max = std::max(imaging_err_max, sc.telemetry.value[CH_ADCS_ATT_ERR]);
+            }
+        }
+        EXPECT_LT(rate_max, 1.1 * sc.adcs_fsw.ctrl_slew_rate_max) << "LTAN " << ltan;       // the limit holds
+        EXPECT_LT(rate_max, 0.75 * sc.adcs_fsw.detumble_on_rate) << "LTAN " << ltan;        // margin to detumble
+        EXPECT_LT(speed_max, 0.75 * sc.adcs_dyn.wheel_speed_max) << "LTAN " << ltan;        // margin to saturation
+        EXPECT_EQ(detumble, 0) << "LTAN " << ltan;
+        EXPECT_EQ(imaging, 600) << "LTAN " << ltan;  // both 300 s windows in full: every slew ends inside the 90 s lead
+        EXPECT_LT(imaging_err_max, 2.0 * M_PI / 180.0) << "LTAN " << ltan;
+    }
+}
