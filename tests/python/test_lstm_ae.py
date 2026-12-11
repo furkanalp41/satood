@@ -203,6 +203,103 @@ def test_variance_floor_caps_the_weight_of_perfectly_reconstructed_channels(trai
     assert det.score(x)[0] == pytest.approx(float(np.mean(x[0, -m:, :].astype(np.float64) ** 2)) / VAR_FLOOR, rel=1e-5)
 
 
+class _Noisy(torch.nn.Module):
+    """A linear reconstruction behind a dropout layer: in training mode its output is random."""
+
+    def __init__(self, n_channels):
+        super().__init__()
+        self.drop = torch.nn.Dropout(0.5)
+        self.lin = torch.nn.Linear(n_channels, n_channels)
+
+    def forward(self, x):
+        return self.lin(self.drop(x))
+
+
+class _NoisyAE(AutoencoderDetector):
+    name = "noisy_ae"
+
+    def build(self, n_channels, window):
+        return _Noisy(n_channels)
+
+
+def test_scores_and_weights_are_taken_with_dropout_off(train, test_ds, tmp_path):
+    # #82 incelemesi: fit ağı eğitim modunda bırakıyordu; dropout'lu bir ağın skoru rastgele oluyor ve kayıttan
+    # yüklenen kopyadan ayrılıyordu.
+    det = _NoisyAE(max_epochs=2, batch_size=512).fit(train)
+    assert not det.net.training
+    x = np.stack([test_ds[i].x for i in (0, 500, 2000)])
+    first = det.score(x)
+    np.testing.assert_array_equal(det.score(x), first)
+    idx = train.run_indices(det.meta["val_runs"])
+    v = torch.from_numpy(np.stack([train[int(i)].x for i in idx]))
+    with torch.no_grad():
+        mse = ((det.net(v) - v) ** 2)[:, -det.config.score_last :, :].double().mean(dim=(0, 1)).numpy()
+    np.testing.assert_allclose(det.weights, 1.0 / np.maximum(mse, VAR_FLOOR), rtol=1e-4)
+    path = tmp_path / "noisy.pt"
+    det.save(path)
+    np.testing.assert_array_equal(_NoisyAE.load(path).score(x), first)
+    det.net.train()  # a caller that leaves the net in training mode does not make the score random
+    np.testing.assert_array_equal(det.score(x), first)
+
+
+def test_channel_error_measurement_leaves_the_net_in_the_mode_it_found(train):
+    det = _NoisyAE(max_epochs=1, batch_size=512).fit(train)
+    for mode in (True, False):
+        det.net.train(mode)
+        det._channel_mse(train, np.arange(8), torch.device("cpu"), last=None)
+        assert det.net.training is mode
+
+
+def test_checkpoint_is_stored_on_the_cpu_and_opens_on_a_requested_device(det, test_ds, tmp_path):
+    path = tmp_path / "lstm_ae.pt"
+    det.save(path)
+    body = torch.load(path, weights_only=True)
+    assert all(v.device.type == "cpu" for v in body["state_dict"].values())
+    # A record trained on a device this machine may not have (Apple MPS on Linux, #82): `device` opens it anyway and
+    # the training record keeps the original device.
+    body["config"]["device"] = "mps"
+    torch.save(body, path)
+    back = LSTMAutoencoder.load(path, device="cpu")
+    assert back.config.device == "mps"
+    assert next(back.net.parameters()).device.type == "cpu"
+    x = np.stack([test_ds[i].x for i in (0, 500)])
+    np.testing.assert_array_equal(back.score(x), det.score(x))
+
+
+class _TailOnly(torch.nn.Module):
+    """Exact on the last `m` steps, off by the parameter `p` (initially 1) everywhere else."""
+
+    def __init__(self, m):
+        super().__init__()
+        self.m = m
+        self.p = torch.nn.Parameter(torch.ones(1))
+
+    def forward(self, x):
+        off = torch.ones_like(x)
+        off[:, -self.m :, :] = 0.0
+        return x + self.p * off
+
+
+class _TailAE(AutoencoderDetector):
+    name = "tail_ae"
+
+    def build(self, n_channels, window):
+        return _TailOnly(self.config.score_last)
+
+    def loss_last(self):
+        return self.config.score_last
+
+
+def test_loss_last_restricts_the_training_and_validation_loss_to_the_tail(train):
+    # T43'ün maskeli varyantı yalnız son m adımı tahmin eder: kayıp diğer adımları sayarsa bu ağın kaybı 1 olur ve
+    # parametresi değişir; yalnız kuyruk sayılırsa kayıp 0'dır ve gradyan yoktur.
+    det = _TailAE(max_epochs=2, batch_size=512).fit(train)
+    assert [h["train"] for h in det.history] == [0.0, 0.0]
+    assert det.meta["best_val"] == 0.0
+    assert det.net.p.item() == 1.0
+    assert AutoencoderDetector().loss_last() is None  # varsayılan: bütün pencere
+
+
 def test_constant_channel_change_does_not_blow_up_the_score(det, test_ds):
     # Nominalde sabit bir kanalda (ör. mock'ta fsw.mode) küçük bir değişim skoru taban sayesinde sınırlı artırır.
     j = CHANNEL_INDEX["fsw.mode"]

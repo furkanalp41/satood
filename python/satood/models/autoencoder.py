@@ -1,8 +1,11 @@
 """Ortak otokodlayıcı dedektörü (T42 LSTM-AE, T43 Transformer-AE — ARCHITECTURE §7.3, ML-05).
 
 Yalnız train-nominal pencerelerle eğitilen bir ağ pencereyi yeniden kurar; arızalı pencerede yeniden kurma hatası
-büyür. Bu modül ağdan bağımsız olan her şeyi taşır; alt sınıf yalnız `build(n_channels) -> torch.nn.Module` verir
-(girdi ve çıktı `[B, L, C]`).
+büyür. Bu modül ağdan bağımsız olan her şeyi taşır; alt sınıf yalnız `build(n_channels, window) -> torch.nn.Module`
+verir (girdi ve çıktı `[B, L, C]`).
+
+Ağ **değerlendirme modunda** skorlar (dropout kapalı): `fit`, `score` ve `load` hepsi `eval()` bırakır; yoksa
+dropout'lu bir ağın (T43) skoru rastgele ve kayıttan yüklenen kopyadan farklı olurdu.
 
 Skor (Büşra'nın kararı, 2026-11-24 — docs/notes/AUTOENCODERS.md):
     score = mean_{son m adım, kanal c} w_c · (x − x̂)²       w_c = 1 / max(E_val[(x − x̂)²]_c, VAR_FLOOR)
@@ -68,6 +71,11 @@ class AutoencoderDetector(Detector):
     def build(self, n_channels: int, window: int) -> torch.nn.Module:
         raise NotImplementedError
 
+    def loss_last(self) -> int | None:
+        """Eğitim ve erken durdurma kaybının kapsadığı son adım sayısı; None = bütün pencere (varsayılan).
+        Yalnız son adımları tahmin eden bir ağ (T43 maskeli varyant) burada o adım sayısını verir."""
+        return None
+
     # --- eğitim --------------------------------------------------------------------------------------------------
     def fit(self, train: WindowDataset, val: WindowDataset | None = None) -> AutoencoderDetector:
         cfg = self.config
@@ -98,12 +106,12 @@ class AutoencoderDetector(Detector):
             total = 0.0
             for b in range(0, len(order), cfg.batch_size):
                 x = _batch(train, order[b : b + cfg.batch_size], dev)
-                loss = torch.mean((self.net(x) - x) ** 2)
+                loss = torch.mean(_tail(self.net(x) - x, self.loss_last()) ** 2)
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
                 total += loss.item() * len(x)
-            val_loss = float(np.mean(self._channel_mse(val_ds, val_idx, dev, last=None)))
+            val_loss = float(np.mean(self._channel_mse(val_ds, val_idx, dev, last=self.loss_last())))
             self.history.append({"epoch": epoch, "train": total / len(order), "val": val_loss})
             if val_loss < best - 1e-9:
                 best, stale = val_loss, 0
@@ -136,18 +144,18 @@ class AutoencoderDetector(Detector):
 
     @torch.no_grad()
     def _channel_mse(self, ds: WindowDataset, idx: np.ndarray, dev: torch.device, last: int | None) -> np.ndarray:
-        """Kanal başına ortalama karesel yeniden kurma hatası (son `last` adım; None = bütün pencere)."""
+        """Kanal başına ortalama karesel yeniden kurma hatası (son `last` adım; None = bütün pencere).
+        Değerlendirme modunda ölçer ve ağı bulduğu modda bırakır."""
+        was_training = self.net.training
         self.net.eval()
         total, n = None, 0
         for b in range(0, len(idx), self.config.batch_size):
             x = _batch(ds, idx[b : b + self.config.batch_size], dev)
-            err = (self.net(x) - x) ** 2
-            if last is not None:
-                err = err[:, -last:, :]
+            err = _tail(self.net(x) - x, last) ** 2
             s = err.sum(dim=(0, 1)).cpu().double().numpy()
             total = s if total is None else total + s
             n += err.shape[0] * err.shape[1]
-        self.net.train()
+        self.net.train(was_training)
         return total / n
 
     # --- skor ------------------------------------------------------------------------------------------------------
@@ -156,6 +164,7 @@ class AutoencoderDetector(Detector):
         if self.net is None or self.weights is None:
             raise RuntimeError("önce fit (ya da load)")
         cfg = self.config
+        self.net.eval()  # dropout kapalı: skor deterministik ve kayıttan yüklenen kopyayla aynı
         dev = next(self.net.parameters()).device
         w = torch.as_tensor(self.weights, dtype=torch.float32, device=dev)
         out = []
@@ -172,14 +181,20 @@ class AutoencoderDetector(Detector):
     def save(self, path: Path) -> None:
         if self.net is None:
             raise RuntimeError("önce fit")
-        torch.save({"state_dict": self.net.state_dict(), "config": self.config_dict(),
+        # Ağırlıklar CPU'da kaydedilir: MPS/CUDA'da eğitilen bir kayıt o cihazın olmadığı makinede de açılır.
+        state = {k: v.detach().cpu() for k, v in self.net.state_dict().items()}
+        torch.save({"state_dict": state, "config": self.config_dict(),
                     "weights": self.weights.tolist(), "meta": json.dumps(self.meta),
                     "history": json.dumps(self.history)}, Path(path))
 
     @classmethod
-    def load(cls, path: Path, dataset: WindowDataset | None = None) -> AutoencoderDetector:
-        """Kaydı yükler; `dataset` verilirse kanal listesi, pencere ve normalizasyon kimliği uyuşmalı."""
-        body = torch.load(Path(path), weights_only=True)
+    def load(cls, path: Path, dataset: WindowDataset | None = None,
+             device: str | None = None) -> AutoencoderDetector:
+        """Kaydı yükler; `dataset` verilirse kanal listesi, pencere ve normalizasyon kimliği uyuşmalı.
+
+        `device` ağın yükleneceği cihazdır; None = eğitimdeki cihaz (`config.device`). Eğitim kaydı olan
+        `config.device` değişmez (ör. MPS'te eğitilmiş bir kaydı Linux'ta açmak için `device="cpu"`)."""
+        body = torch.load(Path(path), map_location="cpu", weights_only=True)
         cfg = dict(body["config"])
         saved = cfg.pop("name")
         if saved != cls.name:
@@ -193,10 +208,16 @@ class AutoencoderDetector(Detector):
                 raise ValueError("kayıt farklı kanal listesi / pencere uzunluğu ile eğitilmiş")
             if dataset.normalizer_meta.get("runs_hash") != det.meta["normalizer_runs_hash"]:
                 raise ValueError("kayıt farklı normalizasyon istatistikleriyle eğitilmiş")
-        det.net = det.build(len(det.meta["channels"]), det.meta["window"]).to(det.config.device)
+        det.net = det.build(len(det.meta["channels"]), det.meta["window"])
         det.net.load_state_dict(body["state_dict"])
+        det.net.to(device or det.config.device)
         det.net.eval()
         return det
+
+
+def _tail(x: torch.Tensor, last: int | None) -> torch.Tensor:
+    """[B, L, C] → son `last` adım; None = hepsi."""
+    return x if last is None else x[:, -last:, :]
 
 
 def _subsample(idx: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
