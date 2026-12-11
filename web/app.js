@@ -749,7 +749,7 @@
     { id: "latchup", label: "C5 · faydalı yükte latch-up", unit: "A", sev: 1,
       apply: (sev, t) => [api.addComponentFault(CF.latchup, 0, sev, t, -1)],
       desc: "Faydalı yük fazladan akım çeker. Yük akımı sıçrar, faydalı yük ve dedektör ısınır, batarya daha az şarj olur." },
-    { id: "coating", label: "C6 · +Z yüzünün kaplaması bozuluyor", unit: "kararma oranı (0–1)", sev: 0.5,
+    { id: "coating", label: "C6 · +Z yüzünün kaplaması bozuluyor", unit: "kararma oranı (0–1)", sev: 0.5, range: [0, 1],
       apply: (sev, t) => [api.addComponentFault(CF.alpha, 4, sev, t, -1)],
       desc: "Güneşe bakan yüz daha çok ısı soğurur. Yüz ve ona bağlı iç düğümler yavaşça ısınır." },
   ];
@@ -799,7 +799,9 @@
   }
   function injectFault(f = selectedFault(), sevInput = $("inp-severity").value) {
     const raw = Number(sevInput);
-    const sev = f.sev === null ? 0 : Number.isFinite(raw) && sevInput !== "" ? raw : f.sev;
+    let sev = f.sev === null ? 0 : Number.isFinite(raw) && sevInput !== "" ? raw : f.sev;
+    // Fiziksel aralığı olan şiddet (ör. kararma oranı) aralığa çekilir; listede uygulanan değer görünür.
+    if (f.range) sev = Math.min(f.range[1], Math.max(f.range[0], sev));
     const t = last(0);
     const ids = f.apply(sev, t).filter((id) => id > 0);
     if (!ids.length) return;
