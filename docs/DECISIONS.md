@@ -75,3 +75,20 @@ Yedek: IEEE Aerospace 2028 (IEEE formatı; tarihler duyurulunca) veya IAC 2027 (
 3. haftada başlayabilir (FSW'ye bağımlılık yok); T17 talimatı downlink ve 4 W iletişim gücünü zaten içeriyordu.
 **Sonuç:** `PayloadRequest.downlink_window` FSW için bilgidir (verici kararı değil). İleride SAFE'te düşük güçlü
 işaret (beacon) istenirse T17'de bir parametreyle eklenir.
+
+## ADR-010 — Eşik bütün alarm hattı üzerinden ayarlanır (T45)
+**Durum:** Öneri (2026-12-11, Furkan; Büşra'nın onayı T45 PR'ında)
+**Bağlam:** ADR-006 "tüm yöntemler aynı val-nominal FAR hedefiyle eşiklenir" der; ARCHITECTURE §7.4 eşiği "hedef FAR'ı
+sağlayan skor yüzdeliği" olarak tarif ediyordu. Oysa FAR alarm **segmenti** / saat olarak ölçülür (T46) ve alarm,
+eşikten sonra kalıcılık filtresinden (k = 5 s) geçer. Filtre dikenli bir skorun tek saniyelik aşımlarını siler, yavaş
+değişen bir skorun aşımlarını silmez: aynı skor yüzdeliği iki yöntemi farklı gerçek FAR'a ayarlar.
+**Karar:** τ, val-nominal koşularda **eşik + kalıcılık filtresinden sonra** sayılan alarm segmentleri bütçeyi
+(⌊hedef × süre⌋) aşmayacak biçimde seçilir: τ* = her τ' ≥ τ için bütçe aşılmayan en küçük τ. "Her τ' ≥ τ" şartı,
+segment sayısı eşikte tekdüze olmadığı için gerekir (çok düşük eşikte koşu başına tek segment kalır; hep alarm veren
+dedektör "az alarm" vermiş görünürdü).
+**Sonuçlar:**
+- Yöntemler ölçülen FAR tanımıyla aynı hedefe ayarlanır; test-nominal FAR ana tabloda eşik doğrulaması olarak kalır.
+- Ölçülebilen en küçük FAR 1 segment / val-nominal süresidir; süre 24 saatten kısaysa bütçe 0 olur ve τ "doğrulamada
+  hiç alarm yok" eşiğine iner. Gerçek veri kümesinde (T30) bu yetersiz kalırsa uç değer (POT) dışkestirimi ayrı iş.
+- Kalıcılık k ve yumuşatma penceresi eşikten önce sabitlenir; değişirlerse eşik yeniden ayarlanır (T47).
+

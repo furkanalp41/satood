@@ -15,6 +15,13 @@ Isınma (`t < 600 s`) değerlendirme dışıdır ve pencereler ısınma örneği
 2. Kalıcılık: `k` ardışık saniye (varsayılan 5) eşik üstü → alarm başlar; `k` saniye altı → biter.
 3. Ardışık alarm saniyeleri bir **alarm segmenti** oluşturur.
 
+Kesin tanımlar (uygulama `python/satood/scoring/`, ayrıntı `docs/notes/ALARMS.md`, karar ADR-010):
+- Alarm `k`. ardışık eşik-üstü saniyede başlar, geriye doğru doldurulmaz; `k`. ardışık eşik-altı saniyede biter.
+  Kalıcılık her tespite `k − 1` saniye gecikme ekler ve bu gecikme metriğe dâhildir.
+- τ, adım 1–3'ün **tamamı** uygulandıktan sonra val-nominal koşularda sayılan alarm segmentleri bütçeyi
+  (⌊hedef × süre⌋) aşmayacak biçimde seçilir: her τ' ≥ τ için bütçe aşılmayan en küçük τ. Skor = τ alarm değildir.
+- Eşik yalnız val-nominal koşulardan ayarlanır (ARCHITECTURE §7.2 kural 2); kullanılan koşular sonuç kaydına yazılır.
+
 ## 3. Metrikler
 
 | Metrik | Tanım | Not |
