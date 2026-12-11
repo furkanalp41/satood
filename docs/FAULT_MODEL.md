@@ -19,12 +19,12 @@ Makine-okunur karşılığı: [`configs/faults.yaml`](../configs/faults.yaml), [
 
 | Kod | Aile | Fiziksel değişiklik | Şiddet | Bağlaşım imzası (beklenen) |
 |---|---|---|---|---|
-| C1 | `solar_degradation` | panel i'de η çarpanı ↓ (adım veya rampa) | %10 – %60 | panel akımı ↓, SoC eğimi ↓, panel sıcaklığı ↑ (daha az elektrik → daha çok ısı) |
-| C2 | `battery_fade` | kapasite ↓ + R_int ↑ | %10 – %40 | deşarjda gerilim düşüşü ↑, SoC salınımı ↑, batarya sıcaklığı ↑ |
+| C1 | `solar_degradation` | panel i'de η çarpanı ↓ (adım veya rampa) | %10 – %60 | o panelin gücü × (1 − s), SoC eğimi ↓; gövde panelinde (−Y) yüz sıcaklığı ↑, açılır dizide ısıl iz yok. Kampanya yalnız −Y ve açılır diziyi örnekler (+X, +Y güneş yöneliminde ~0 W; FAULT_SIGNATURES §2) |
+| C2 | `battery_fade` | kapasite ↓ + R_int ↑ (× (1 + 2s); k = 2 tasarım değeri, aralık ≈ 1–4) | %10 – %40 | şarjda gerilim sıçraması, deşarjda gerilim ↓, SoC tahmini–gerçek ayrışması (s/(1 − s)), batarya ısısı ↑; zayıf, kanallara dağılmış iz (FAULT_SIGNATURES §3) |
 | C3 | `rw_friction` | RW j'de viskoz/Coulomb sürtünme ↑ | ×5 – ×50 | o tekerin motor akımı ↑, yönelim hatası ↑ (uçuş yazılımı da görür), ADCS gücü ve teker düğümü sıcaklığı ↑; teker hızı **değişmez** ([ölçümler](notes/FAULT_SIGNATURES.md)) |
-| C4 | `heater_stuck_on` | termostat çıkışı = 1 | süre | batarya sıcaklığı ↑, ısıtıcı akımı sabit, SoC ↓ |
-| C5 | `payload_latchup` | faydalı yük akımı sıçraması | +0.3 – +1.5 A | yük akımı ↑, faydalı yük sıcaklığı ↑, olası SAFE geçişi |
-| C6 | `coating_degradation` | yüzey α ↑ (UV/kirlenme) | %10 – %50 | yüz sıcaklıkları yavaş ↑, panel η(T) ↓ |
+| C4 | `heater_stuck_on` | termostat çıkışı = 1 | süre | ısıtıcı akımı sabit tam güç, batarya bandın > 10 K üstüne, SoC ↓ |
+| C5 | `payload_latchup` | faydalı yük akımı sıçraması | +0.3 – +1.5 A | yük + s · V_bus, faydalı yük ve dedektör +4 … +19 K, SoC ↓; 1,5 A'de yörüngeler uzunluğunda SAFE döngüsü (iki yörüngede yok) |
+| C6 | `coating_degradation` | yüzey α ↑ (UV/kirlenme): α' = α + s (1 − α) | %10 – %50 | yüz sıcaklığı yavaş ↑ (yüze göre +0,1 … +3 K, doyma yok), +Z'de açılır dizi η(T) ↓ |
 
 > Ek aday aileler (v2): MTQ kopukluğu, sensör hizasızlığı, saat kayması (zaman damgası), OBC reset.
 

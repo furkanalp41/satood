@@ -49,7 +49,8 @@ C_i dT_i/dt = α_i k_α,i S A_i max(0, n̂_i·ŝ)(1 − ecl)           doğrudan
             − ε_i σ A_i T_i⁴                                       uzaya ışınım
             + Σ_j G_ij (T_j − T_i) + heat_to_node_i
 ```
-- `α k_α ≤ 1` ile kırpılır (C6 kaplama kancası `face_alpha_mult`; fiziksel üst sınır).
+- C6 kaplama kancası `face_alpha_darkening` (d): `α' = α + d (1 − α)`, d ∈ [0, 1]. Kalan soğurma payına göre olduğu
+  için hiçbir yüzde 1'i aşmaz, kırpma yok (T21b; eski `α·k_α`, α = 0,88 olan +Z'de k_α > 1,14'te doyuyordu).
 - **Albedo** anlık katsayı `a = env.albedo_coeff` (0,30; yörünge ortalaması değil, T11 / #52) × alt-uydu
   noktasındaki güneş zenit açısının kosinüsü `r̂·ŝ = −n̂_nadir·ŝ`. Alt-uydu noktası terminatörün ötesindeyse
   (`r̂·ŝ < 0`) uydu güneşte olsa bile albedo sıfır; Dünya IR'si gece-gündüz aynı.

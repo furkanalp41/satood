@@ -52,8 +52,10 @@ imzası farklı.
 `th.t_payload` ve `pl.detector_temp` ↑, SoC eğimi ↓. SAFE'te güç kesildiği için latch-up **yalnız SAFE süresince** temizlenir (gerçek
 uydulardaki koruma yöntemi). Arıza kancası (`payload_extra_current`) C5 aktif olduğu sürece sıfırlanmaz: SAFE'ten
 çıkınca faydalı yük yeniden güçlenir ve ek akım geri döner. Mod yöneticisi (T18) SAFE'e SoC tahmini ya da kaba
-limitlerle girer ve çıkış için SoC > 0,60 + 300 s ister; C5'in bu döngüyü tekrarlatıp tekrarlatmadığı T20/T21b'de
-etiket tanımıyla birlikte ölçülecek.
+limitlerle girer ve çıkış için SoC > 0,60 + 300 s ister. **Ölçüldü (T21b):** döngü var ama yavaş; 1,5 A'de altı
+yörüngede SAFE'e giriş 13 536 s, çıkış 21 493 s, yeniden giriş 30 910 s (yörüngeler uzunluğunda, SoC histerezisi
+0,30 / 0,60); iki yörüngelik koşuda (tohum 1, başlangıç SoC 0,8) hiç SAFE yok, 0,8 A'de altı yörüngede de yok;
+üst uç eşiğe yakın (FAULT_SIGNATURES §5, §8).
 
 ## Parametreler
 

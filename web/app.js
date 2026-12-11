@@ -749,7 +749,7 @@
     { id: "latchup", label: "C5 · faydalı yükte latch-up", unit: "A", sev: 1,
       apply: (sev, t) => [api.addComponentFault(CF.latchup, 0, sev, t, -1)],
       desc: "Faydalı yük fazladan akım çeker. Yük akımı sıçrar, faydalı yük ve dedektör ısınır, batarya daha az şarj olur." },
-    { id: "coating", label: "C6 · +Z yüzünün kaplaması bozuluyor", unit: "soğurganlık çarpanı", sev: 1.3,
+    { id: "coating", label: "C6 · +Z yüzünün kaplaması bozuluyor", unit: "kararma oranı (0–1)", sev: 0.5,
       apply: (sev, t) => [api.addComponentFault(CF.alpha, 4, sev, t, -1)],
       desc: "Güneşe bakan yüz daha çok ısı soğurur. Yüz ve ona bağlı iç düğümler yavaşça ısınır." },
   ];

@@ -82,8 +82,8 @@ bool FaultInjector::check(int i) const {
         case FF_SOLAR_DEGRADATION: return s.severity >= 0.0 && s.severity <= 1.0;
         case FF_BATTERY_FADE: return s.severity >= 0.0 && s.severity < 1.0;
         case FF_RW_FRICTION:
-        case FF_PAYLOAD_LATCHUP:
-        case FF_COATING_DEGRADATION: return s.severity >= 0.0;
+        case FF_PAYLOAD_LATCHUP: return s.severity >= 0.0;
+        case FF_COATING_DEGRADATION: return s.severity >= 0.0 && s.severity <= 1.0;
         default: return true;
     }
 }
@@ -123,7 +123,11 @@ void FaultInjector::apply_component(double t, ComponentFaults& c) const {
                 break;
             case FF_HEATER_STUCK_ON: c.heater_stuck_on = 1; break;
             case FF_PAYLOAD_LATCHUP: c.payload_extra_current += level; break;
-            case FF_COATING_DEGRADATION: c.face_alpha_mult[s.target - CT_FACE_PX] *= 1.0 + level; break;
+            case FF_COATING_DEGRADATION: {  // darkening fractions combine: 1 - (1 - d1)(1 - d2) = d1 + d2 (1 - d1)
+                double& d = c.face_alpha_darkening[s.target - CT_FACE_PX];
+                d += level * (1.0 - d);  // this form is exact for a single fault (d = level)
+                break;
+            }
             default: break;
         }
     }

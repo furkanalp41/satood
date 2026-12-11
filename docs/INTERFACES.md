@@ -155,7 +155,7 @@ yeniden ısı olur. Aynı enerjinin iki kez sayılmaması için:
 | `rw_friction_mult[RW_COUNT]` | C3 rw_friction | 1 | ADCS |
 | `heater_stuck_on` | C4 heater_stuck_on | 0 | Isıl |
 | `payload_extra_current` | C5 payload_latchup | 0 A | Faydalı yük (`I·V_bus` → `LOAD_PAYLOAD`, ısı) |
-| `face_alpha_mult[TH_FACE_COUNT]` | C6 coating_degradation | 1 | Isıl |
+| `face_alpha_darkening[TH_FACE_COUNT]` | C6 coating_degradation: kalan soğurma payının kaybı d, `α' = α + d(1 − α)` (T21b) | 0 | Isıl |
 
 Sensör ailelerinin (S1–S6) kancası ayrı bir alan değildir: FaultInjector `MeasurementFrame.value[ChannelId]`
 üzerinde, sensörlerden sonra (P50) ve FSW'den önce çalışır. Bir kanalı yalnız sensörünün onu yeni yazdığı karede

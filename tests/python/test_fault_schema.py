@@ -29,6 +29,21 @@ def test_every_component_family_lists_its_targets_and_no_sensor_family_does():
     assert [COMPONENT_TARGETS[t] for t in listed] == sorted(COMPONENT_TARGETS.values())
 
 
+def test_campaign_targets_are_a_subset_and_c1_skips_the_dark_body_panels():
+    # T21b: +X and +Y body panels produce ~0 W in Sun pointing; a C1 fault there leaves no trace, so the campaign
+    # (T22) samples only -Y and the deployable array. The full target list keeps the ComponentId order.
+    import yaml
+
+    from satood.vv import ROOT
+
+    families = {f["name"]: f for f in yaml.safe_load((ROOT / "configs" / "faults.yaml").read_text())["families"]}
+    for f in families.values():
+        sub = f.get("campaign_targets", f.get("targets", []))
+        assert set(sub) <= set(f.get("targets", sub))
+    assert families["solar_degradation"]["campaign_targets"] == ["panel_my", "panel_dep"]
+    assert families["solar_degradation"]["targets"] == ["panel_px", "panel_py", "panel_my", "panel_dep"]
+
+
 def test_scale_reference_is_set_exactly_for_the_temperature_channels():
     celsius = {c["name"] for c in CHANNELS if c["unit"] == "degC"}
     assert set(SCALE_REFERENCE) == celsius

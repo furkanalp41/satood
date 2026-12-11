@@ -25,7 +25,7 @@ TEST(Interfaces, EveryHookBreaksNeutrality) {
     EXPECT_TRUE(changed([](ComponentFaults& f) { f.rw_friction_mult[RW_3] = 4.0; }));
     EXPECT_TRUE(changed([](ComponentFaults& f) { f.heater_stuck_on = 1; }));
     EXPECT_TRUE(changed([](ComponentFaults& f) { f.payload_extra_current = 0.5; }));
-    EXPECT_TRUE(changed([](ComponentFaults& f) { f.face_alpha_mult[TH_MZ] = 1.2; }));
+    EXPECT_TRUE(changed([](ComponentFaults& f) { f.face_alpha_darkening[TH_MZ] = 0.2; }));
 }
 
 TEST(Interfaces, DefaultsAreNominal) {

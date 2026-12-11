@@ -134,7 +134,7 @@ void apply_component_faults(Sim& s, double t, ComponentFaults& c) {
             case CF_RW_FRICTION: if (f.index >= 0 && f.index < RW_COUNT) c.rw_friction_mult[f.index] = f.value; break;
             case CF_HEATER_STUCK: c.heater_stuck_on = f.value != 0.0; break;
             case CF_PAYLOAD_LATCHUP: c.payload_extra_current = f.value; break;
-            case CF_FACE_ALPHA: if (f.index >= 0 && f.index < TH_FACE_COUNT) c.face_alpha_mult[f.index] = f.value; break;
+            case CF_FACE_ALPHA: if (f.index >= 0 && f.index < TH_FACE_COUNT) c.face_alpha_darkening[f.index] = f.value; break;
             default: break;
         }
     }

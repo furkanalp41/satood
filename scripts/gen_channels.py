@@ -59,6 +59,9 @@ def load() -> tuple[dict, dict]:
         if seen & set(targets) or len(set(targets)) != len(targets):
             sys.exit(f"faults.yaml: {f['name']}: yinelenen bileşen hedefi")
         seen |= set(targets)
+        # campaign_targets: kampanyanın (T22) örneklediği alt küme; hedef listesi ComponentId sırasını taşır, değişmez.
+        if "campaign_targets" in f and not (f["campaign_targets"] and set(f["campaign_targets"]) <= set(targets)):
+            sys.exit(f"faults.yaml: {f['name']}: campaign_targets, targets'ın boş olmayan bir alt kümesi olmalı")
     units = {c["unit"] for c in ch["channels"]}
     unknown = set(fa.get("scale_reference_by_unit", {})) - units
     if unknown:

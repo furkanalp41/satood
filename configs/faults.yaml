@@ -8,8 +8,11 @@ families:
   - {code: 4,  name: noise,               layer: sensor,    profile: additive,     severity: [1.0, 6.0],   unit: sigma}
   - {code: 5,  name: scale,               layer: sensor,    profile: gain,         severity: [0.05, 0.40], unit: fraction, signed: true}
   - {code: 6,  name: intermittent,        layer: sensor,    profile: stochastic,   severity: [5.0, 20.0],  unit: sigma, p: [0.005, 0.05]}
+  # solar_degradation: kampanya yalnız -Y ve açılır diziyi örnekler (T21b, 2026-11-24). Güneş yöneliminde +X ve +Y
+  # neredeyse hiç üretmiyor (iki yörünge ortalaması 0,06 / 0,008 W); %60 bozulma SoC'de iz bırakmıyor. Hedef listesi
+  # ComponentId sırasını taşıdığı için değişmez (enjektör dördünü de kabul eder). docs/notes/FAULT_SIGNATURES.md §2.
   - {code: 7,  name: solar_degradation,   layer: component, profile: [step, ramp], severity: [0.10, 0.60], unit: fraction,
-     targets: [panel_px, panel_py, panel_my, panel_dep]}
+     targets: [panel_px, panel_py, panel_my, panel_dep], campaign_targets: [panel_my, panel_dep]}
   - {code: 8,  name: battery_fade,        layer: component, profile: step,         severity: [0.10, 0.40], unit: fraction, targets: [battery]}
   # rw_friction: x5 ... x50 (T21a, 2026-11-20). x2 ... x10 neredeyse iz bırakmıyordu (motor akımı < 0,7 sigma);
   # x100'de Z tekerinde yönelim kaybı SAFE'e götürüyor. Ölçümler: docs/notes/FAULT_SIGNATURES.md.
