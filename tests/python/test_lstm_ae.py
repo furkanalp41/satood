@@ -76,6 +76,18 @@ def test_internal_validation_split_is_run_level(det, train):
     assert sorted(det.meta["val_runs"] + det.meta["train_runs"]) == sorted(r.run_id for r in train.runs)
 
 
+@pytest.mark.parametrize("m", [0, -3, 2.5, True])
+def test_score_last_must_be_a_positive_integer(m):
+    # x[:, -0:, :] bütün pencereyi döndürür: 0 verilirse skor sessizce bütün pencereden hesaplanırdı.
+    with pytest.raises(ValueError, match="score_last"):
+        LSTMAutoencoder(score_last=m)
+
+
+def test_score_last_cannot_exceed_the_window(train):
+    with pytest.raises(ValueError, match="pencere uzunluğunu"):
+        LSTMAutoencoder(score_last=L + 1, **SMALL).fit(train)
+
+
 def test_faulty_training_run_rejected(root, norm):
     ds = WindowDataset(root, [*NOMINAL[:2], "test_flt"], norm, L=L, stride=8)
     with pytest.raises(ValueError, match="arızalı"):
