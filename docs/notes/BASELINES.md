@@ -1,7 +1,7 @@
 # Klasik baz çizgiler ve ortak dedektör arayüzü (T41, ML-04)
 
 Kod: `python/satood/models/` (`base.py`, `features.py`, `classic.py`) · Testler: `tests/python/test_classic.py` ·
-Bağımlılık: `classic` ek paketi (`uv sync --extra classic`; scikit-learn, lightgbm — torch'suz). CI bunu kurar.
+Bağımlılık: `classic` ek paketi (`uv sync --extra classic`; scikit-learn — torch'suz). CI bunu kurar.
 
 ## Ortak arayüz (T41–T44 hepsi uyar)
 
@@ -54,6 +54,8 @@ bütün yöntemlere eşit bütçeyle.
 skor serisi) çalıştığını ve sürelerini gösterir. Anlamlı karşılaştırma gerçek simülatör verisiyle (T30) yapılacak.
 
 ## Bilinen ortam notu
-LightGBM macOS'ta `libomp` ister (`brew install libomp`); T41 kullanmıyor, T44'te gerekecek. CI (Linux) etkilenmez.
+LightGBM macOS'ta `libomp` ister (`brew install libomp`). T44'teki GBDT bu yüzden scikit-learn'ün aynı histogram
+algoritmasını (`HistGradientBoostingClassifier`) kullanır; LightGBM bağımlılıklardan çıkarıldı (2026-12-14).
 
-Derin denetimsiz dedektörler (LSTM-AE, T42; Transformer-AE, T43) aynı `Detector` arayüzüne uyar: [AUTOENCODERS.md](AUTOENCODERS.md).
+Derin denetimsiz dedektörler (LSTM-AE, T42; Transformer-AE, T43) aynı `Detector` arayüzüne uyar: [AUTOENCODERS.md](AUTOENCODERS.md). Denetimli sınıflandırıcılar (1D-CNN, LSTM,
+GBDT; T44): [SUPERVISED.md](SUPERVISED.md).

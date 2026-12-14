@@ -169,7 +169,7 @@ yorumudur.
 - Yöntem: Seyrekliğe duyarlı algoritma, ağırlıklı quantile sketch, önbellek erişimi, sıkıştırma, sharding.
 - Değerlendirme: Ölçeklenebilirlik; AD değerlendirmesi yok.
 - Genelleme/OOD: Yok.
-- SatOOD için önemi: Denetimli GBDT baz çizgisi (T44) için atıf. Kodda LightGBM kullanılırsa ona da atıf eklenmeli (doğrulanmadı).
+- SatOOD için önemi: Denetimli GBDT baz çizgisi (T44) için atıf. Kodda scikit-learn `HistGradientBoostingClassifier` kullanılıyor (LightGBM'den esinli histogram algoritması); bildiride yazılım atfı scikit-learn'e, algoritma atfı için LightGBM kaydı doğrulanmalı.
 - Kaynak: arXiv 1603.02754 abstract.
 
 ## E. OOD / açık-küme tanıma
@@ -351,7 +351,7 @@ Neupane vd. öncül olarak eklendi.)
 | "Unified Spacecraft Anomaly Detection Benchmark" (TechRxiv) | Yalnız arama sonucunda görüldü, kayıt açılmadı. |
 | Fuertes vd. 2018, NOSTRADAMUS (SpaceOps, 10.2514/6.2018-2559) | Yalnız arama sonucunda görüldü, kayıt açılmadı. |
 | Wu & Keogh nihai cilt/sayfa (vol. 35, 2023?) | Yalnız Semantic Scholar'da; birincil kayıt erken erişim → bib'de erken erişim bilgisi. |
-| LightGBM (NeurIPS 2017) | Denenmedi; GBDT için LightGBM kullanılırsa doğrulanıp eklenmeli. |
+| LightGBM (NeurIPS 2017) | Denenmedi. T44 GBDT'si sklearn'ün LightGBM'den esinli histogram algoritmasını kullanıyor → algoritma atfı için doğrulanıp eklenmeli. |
 | "Benchmarking Machine Learning Fault Detection Methods on the Tennessee Eastman Process Dataset" (ChemRxiv, 10.26434/chemrxiv.10001628) | T64 aramasında görüldü (denetimli sınıflandırıcılar vs. normalden eğitilen AE, bağımsız üretilmiş veriye genelleme); PDF 403, tarih bilgisi tutarsız → okunmadı. |
 | Wang vd. 2023, GOOFD (arXiv 2306.15266) | Abstract okundu: genelleştirilmiş OOD arıza teşhisi yöntemi (iç karşıtlıklı öğrenme + Mahalanobis); dedektör sınıfı kıyası değil → eklenmedi. |
 | SpaceOps 2025 #480 (denetimsiz + denetimli topluluk) | Yalnız arama özetinde görüldü, kayıt açılmadı. |

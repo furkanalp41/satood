@@ -405,9 +405,12 @@ flowchart LR
 | Klasik | One-Class SVM (RBF, alt örneklenmiş) | train-nominal | −decision |
 | Denetimsiz | LSTM-AE (enkoder-dekoder) | train-nominal | yeniden-kurma MSE (kanal-ağırlıklı) |
 | Denetimsiz | Transformer-AE | train-nominal | yeniden-kurma MSE |
-| Denetimli | 1D-CNN sınıflandırıcı | nominal + görülen aileler | `1 − p(nominal)` |
-| Denetimli | LSTM sınıflandırıcı | nominal + görülen aileler | `1 − p(nominal)` |
-| Denetimli | GBDT (pencere öznitelikleri) | nominal + görülen aileler | `1 − p(nominal)` |
+| Denetimli | 1D-CNN sınıflandırıcı | nominal + görülen aileler | `1 − p(nominal)`¹ |
+| Denetimli | LSTM sınıflandırıcı | nominal + görülen aileler | `1 − p(nominal)`¹ |
+| Denetimli | GBDT (pencere öznitelikleri) | nominal + görülen aileler | `1 − p(nominal)`¹ |
+
+¹ Kodda log-oran olarak: `log(1 − p₀) − log p₀`. Monoton dönüşüm, sıralama aynı → AUROC/AUPRC ve FAR eşiği aynı;
+ama düşük FAR'da `1 − p₀` float'ta 0'a doyar, log-oran doymaz (T44, docs/notes/SUPERVISED.md).
 
 Denetimli modeller ayrıca aile sınıfını kestirir (teşhis); OOD'de bu tahmin zorunlu olarak yanlıştır,
 bu yüzden **tespit** değerlendirmesi ikili skorla, **teşhis** ayrıca (yalnız ID) raporlanır.
@@ -436,7 +439,7 @@ tüm sonuçları tablolara/şekillere toplar (bildirideki her sayı buradan, ell
 |---|---|
 | Simülasyon | NASA Trick **25.1.1** (Docker imajı `satood/trick:25.1.1`, headless) |
 | C++ | C++17, g++ (Ubuntu 24.04), CMake + GoogleTest (Trick'siz model testleri) |
-| Python | 3.12, `uv`, PyTorch, scikit-learn, LightGBM, pandas/pyarrow, PyYAML, matplotlib |
+| Python | 3.12, `uv`, PyTorch, scikit-learn, pandas/pyarrow, PyYAML, matplotlib |
 | Kalite | ruff, pytest, clang-format; GitHub Actions CI |
 | Bildiri | LaTeX `IEEEtran` (Overleaf ↔ `paper/` senkron) |
 | Donanım | Ek donanım yok: CPU ile simülasyon; eğitim yerel GPU veya Colab |
