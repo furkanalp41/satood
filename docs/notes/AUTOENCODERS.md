@@ -56,7 +56,7 @@ masked (ablasyon, E6)          m = score_last
 ```
 
 - **Darboğazlı:** pencerenin bütün bilgisi Z = 32 sayıdan geçer, **LSTM-AE ile aynı genişlik**; ana tabloda iki model
-  arasındaki fark darboğazdan değil mimariden gelir. Dekoderde bütün konumlar aynı z'yi alır, onları birbirinden
+  arasındaki fark darboğaz genişliğinden gelmez. Ama eşitlik bununla sınırlı (aşağıda "Adillik"). Dekoderde bütün konumlar aynı z'yi alır, onları birbirinden
   ayıran yalnız konum kodudur; enkoderde de konum kodu şarttır (zaman ortalaması sıradan bağımsızdır). İkisi de testli.
 - **Maskeli:** darboğaz yok; kısa yol, tahmin edilen adımların girdide hiç bulunmamasıyla kapanır. Görev yeniden
   kurma değil kısa ufuklu **tahmindir** (son 8 saniyeyi önceki 120 saniyeden). Skor tanımıyla (son m adımın hatası)
@@ -95,7 +95,8 @@ satırı Büşra'nın M4 ölçümünü yeniden veriyor (AUROC 0,56).
 | AUROC: noise · scale · stuck | 0,589 · 0,519 · 0,695 | 0,569 · 0,598 · 0,772 | 0,571 · 0,598 · 0,731 |
 
 - **Darboğazlı Transformer aynı Z = 32'den pencereyi daha iyi kuruyor:** doğrulama kaybı LSTM-AE'nin üçte ikisi
-  (0,039 / 0,059); aynı sayıda dönemde ve aynı darboğaz genişliğinde. Mock AUROC altı ailenin beşinde LSTM-AE'nin
+  (0,039 / 0,059); aynı sayıda dönemde ve aynı darboğaz genişliğinde. Bu fark kısmen kapasite farkından da gelebilir
+  (2,4× parametre); T47'deki eşit bütçeli arama ayırır. Mock AUROC altı ailenin beşinde LSTM-AE'nin
   üstünde, `noise`'da altında (0,569 / 0,589). Farklar küçük ve tek tohum; mock'ta arızalar ~σ_ref, nominal sinyal
   ~50 σ_ref olduğu için (T41 notu) mutlak AUROC'lar yöntem sıralaması için kanıt değildir.
 - **Maskeli varyantın kaybı diğer ikisiyle karşılaştırılamaz** (yalnız son 8 adımın tahmin hatası). AUROC'u
@@ -106,6 +107,10 @@ satırı Büşra'nın M4 ölçümünü yeniden veriyor (AUROC 0,56).
   sayısına değil `max_train`'e bağlı: tam veri kümesinde (20 000 pencere) darboğazlı model tohum başına ~55 dk,
   skorlama 500 test koşusu (~5,3 M pencere) için ~55 dk (LSTM-AE ~9 dk). T47 planlanırken hesaba katılmalı; Büşra'nın
   M4'ünde MPS eğitimi hızlandırır ama deterministik değildir (aşağıda), sonuç koşuları için karar T47'de.
+- **Adillik (Büşra, #85 incelemesi).** İki model yalnız Z = 32'de eşit. Transformer'da parametre 2,4×, parti başına
+  hesap ~7–11×, dropout 0,1 (LSTM-AE'de yok) ve 4 blok (LSTM-AE 1 katman) var. Bildiride "fark mimariden geliyor"
+  denmeyecek; doğrusu "eşit darboğaz genişliğinde, eşit olmayan kapasite ve hesapla". Ana tabloda parametre sayısı ile
+  eğitim / skorlama maliyeti birer sütun olacak (T47, T55).
 - Kapasite (d, katman, Z) ve dönem sayısı ayarlanmadı; 30. dönemde kayıp hâlâ iniyor (üç modelde de erken durma
   olmadı). Hiperparametre araması T47'de, bütün yöntemlere eşit bütçeyle.
 

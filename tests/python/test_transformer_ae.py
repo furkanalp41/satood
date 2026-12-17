@@ -1,5 +1,6 @@
 """T43 / ML-05: Transformer-AE (darboğazlı ve maskeli varyant). Ortak altyapı testleri test_lstm_ae.py'de."""
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,7 @@ torch = pytest.importorskip("torch")  # `ml` ek paketi (uv sync --extra ml)
 from satood.data import Normalizer, WindowDataset  # noqa: E402
 from satood.io import load_run, write_run  # noqa: E402
 from satood.mock import generate_run  # noqa: E402
+from satood.models.autoencoder import AEConfig  # noqa: E402
 from satood.models.lstm_ae import LSTMAutoencoder  # noqa: E402
 from satood.models.transformer_ae import TransformerAutoencoder, positional_encoding  # noqa: E402
 
@@ -228,3 +230,20 @@ def test_positional_encoding_is_distinct_per_step_and_bounded():
     assert pe.shape == (128, 64) and pe.abs().max() <= 1.0
     assert torch.unique(pe, dim=0).shape[0] == 128
     assert positional_encoding(5, 7).shape == (5, 7)  # tek boyutta da çalışır
+    # Bilinen değerler (Vaswani vd. 2017): pe[t, 2i] = sin(t / 10000^(2i/d)), pe[t, 2i+1] = cos(aynı açı).
+    d = 64
+    assert pe[0, 0] == 0.0 and pe[0, 1] == 1.0
+    assert pe[1, 0].item() == pytest.approx(math.sin(1.0), rel=1e-6)
+    assert pe[1, 1].item() == pytest.approx(math.cos(1.0), rel=1e-6)
+    assert pe[1, 2].item() == pytest.approx(math.sin(10000.0 ** (-2 / d)), rel=1e-6)
+    assert pe[7, 33].item() == pytest.approx(math.cos(7.0 * 10000.0 ** (-32 / d)), rel=1e-5)
+
+
+def test_model_settings_precedence_is_defaults_then_config_then_explicit():
+    # Kayıttan gelen yapılandırma (`AEConfig.model`) varsayılanları ezer; açık verilen `model=` ikisini de ezer.
+    # (T42'de aynı öncelik ters olduğunda kayıttaki ayarlar yüklemede kayboluyordu.)
+    saved = AEConfig(model={"latent": 8, "layers": 1})
+    det = TransformerAutoencoder(saved)
+    assert (det.config.model["latent"], det.config.model["layers"], det.config.model["d_model"]) == (8, 1, 64)
+    det = TransformerAutoencoder(AEConfig(model={"latent": 8, "layers": 1}), model={"latent": 16})
+    assert (det.config.model["latent"], det.config.model["layers"]) == (16, 1)

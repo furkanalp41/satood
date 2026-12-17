@@ -8,8 +8,8 @@ skor bilgi taşımaz. İki varyant bu kısa yolu iki ayrı biçimde kapatır (ka
     bottleneck (varsayılan, ana tablo)
         x [B, L, C] → enkoder → zaman ortalaması → doğrusal darboğaz z [B, Z]
                     → z her konuma kopyalanır + konum kodu → dekoder → x̂ [B, L, C]
-        Pencerenin bütün bilgisi Z sayıdan geçer; LSTM-AE (T42) ile aynı Z = 32, böylece iki model arasındaki fark
-        darboğazın genişliğinden değil mimariden gelir.
+        Pencerenin bütün bilgisi Z sayıdan geçer; LSTM-AE (T42) ile aynı Z = 32. İki model yalnız darboğaz
+        genişliğinde eşittir: parametre sayısı (2,4×) ve hesap maliyeti (~10×) eşit değildir (AUTOENCODERS.md).
 
     masked (ablasyon, E6)
         Son m adım (m = `score_last`) girdide öğrenilen bir maske belirteciyle değiştirilir; ağ onları önceki L − m
