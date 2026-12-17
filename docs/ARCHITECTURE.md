@@ -416,8 +416,9 @@ tespiti (hibrit).
 
 ### 7.4 Eşik ve alarm
 
-- Eşik: val-nominal koşularda **hedef yanlış alarm oranı** (varsayılan 1 alarm / 24 saat) sağlayan
-  skor yüzdeliği. Tüm yöntemler aynı FAR hedefiyle → adil.
+- Eşik: val-nominal koşularda **hedef yanlış alarm oranını** (varsayılan 1 alarm / 24 saat) aşmayan en küçük
+  değer; oran eşik + kalıcılık filtresinden **sonra** sayılan alarm segmentleriyle ölçülür (ADR-010,
+  `docs/notes/ALARMS.md`). Tüm yöntemler aynı FAR hedefiyle → adil.
 - Kalıcılık: k ardışık eşik üstü (varsayılan k = 5 s); alarm → olay eşleme §EVALUATION.
 - Eşiksiz metrikler (AUROC, AUPRC) ayrıca raporlanır.
 
