@@ -77,18 +77,21 @@ Yedek: IEEE Aerospace 2028 (IEEE formatı; tarihler duyurulunca) veya IAC 2027 (
 işaret (beacon) istenirse T17'de bir parametreyle eklenir.
 
 ## ADR-010 — Eşik bütün alarm hattı üzerinden ayarlanır (T45)
-**Durum:** Öneri (2026-12-11, Furkan; Büşra'nın onayı T45 PR'ında)
+**Durum:** Kabul (2026-12-14; öneri Furkan 2026-12-11, onay Büşra, PR #84 incelemesi)
 **Bağlam:** ADR-006 "tüm yöntemler aynı val-nominal FAR hedefiyle eşiklenir" der; ARCHITECTURE §7.4 eşiği "hedef FAR'ı
 sağlayan skor yüzdeliği" olarak tarif ediyordu. Oysa FAR alarm **segmenti** / saat olarak ölçülür (T46) ve alarm,
 eşikten sonra kalıcılık filtresinden (k = 5 s) geçer. Filtre dikenli bir skorun tek saniyelik aşımlarını siler, yavaş
 değişen bir skorun aşımlarını silmez: aynı skor yüzdeliği iki yöntemi farklı gerçek FAR'a ayarlar.
 **Karar:** τ, val-nominal koşularda **eşik + kalıcılık filtresinden sonra** sayılan alarm segmentleri bütçeyi
-(⌊hedef × süre⌋) aşmayacak biçimde seçilir: τ* = her τ' ≥ τ için bütçe aşılmayan en küçük τ. "Her τ' ≥ τ" şartı,
+(⌊hedef × süre⌋) aşmayacak biçimde seçilir: τ* = her τ' ≥ τ için bütçe aşılmayan en küçük τ; yani segment sayısının
+tekdüze zarfı S̄(τ) = max_{τ' ≥ τ} S(τ') bütçeyi aşmaz. "Her τ' ≥ τ" şartı,
 segment sayısı eşikte tekdüze olmadığı için gerekir (çok düşük eşikte koşu başına tek segment kalır; hep alarm veren
 dedektör "az alarm" vermiş görünürdü).
 **Sonuçlar:**
 - Yöntemler ölçülen FAR tanımıyla aynı hedefe ayarlanır; test-nominal FAR ana tabloda eşik doğrulaması olarak kalır.
 - Ölçülebilen en küçük FAR 1 segment / val-nominal süresidir; süre 24 saatten kısaysa bütçe 0 olur ve τ "doğrulamada
-  hiç alarm yok" eşiğine iner. Gerçek veri kümesinde (T30) bu yetersiz kalırsa uç değer (POT) dışkestirimi ayrı iş.
+  hiç alarm yok" eşiğine iner. **Bütçe 0'da test FAR hedefi aşabilir** (mock, Isolation Forest, 1 / gün hedefi:
+  doğrulamada 0 segment, test-nominal'de 2,02 / gün; #84 incelemesi). Gerçek veri kümesinde (T30) val-nominal süresi
+  yüzlerce saat olacağı için küçülür; yetersiz kalırsa uç değer (POT) dışkestirimi ayrı iş.
 - Kalıcılık k ve yumuşatma penceresi eşikten önce sabitlenir; değişirlerse eşik yeniden ayarlanır (T47).
 

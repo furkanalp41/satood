@@ -13,7 +13,9 @@ yüzdelik iki yöntemi farklı gerçek FAR'a ayarlardı.
 de birleşir (S azalır); en uçta hep alarm veren bir dedektör koşu başına tek segment üretir ve segment sayısına
 bakılırsa "az alarm" verir. Yukarıdan inip ilk ihlalde durmak bu sahte çözümleri dışarıda bırakır.
 
-**Algoritma (kesin, O(N + n log n)).** k = kalıcılık. Her saniye için m(t) = son k skorun en küçüğü, M(t) = en büyüğü.
+**Algoritma (kesin).** Maliyet O(N·k + N·log(N/64) + n log n): kayan min/max O(N·k), taban araması her ikiye
+katlamada hattı bir kez koşar (O(N)), n açma saniyesi üzerindeki kesin geçiş O(n log n). k = kalıcılık. Her saniye
+için m(t) = son k skorun en küçüğü, M(t) = en büyüğü.
 - Alarm t'de başlayabilir ⇔ m(t) > τ ("açma saniyesi"); açık bir alarm t'de biter ⇔ M(t) ≤ τ.
 - Aynı koşudaki ardışık iki açma saniyesi aynı segmenttedir ⇔ aralarındaki M değerlerinin en küçüğü g > τ.
   Yani S(τ) = açma saniyesi sayısı − birleşik (g > τ) komşu çift sayısı.

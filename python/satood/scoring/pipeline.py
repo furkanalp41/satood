@@ -6,6 +6,9 @@
 
 Sızıntı (ARCHITECTURE §7.2 kural 2): eşik yalnız **val-nominal** koşulardan; `fit` arıza etiketi taşıyan koşuyu
 reddeder ve kullandığı koşuları `fit_runs`'ta saklar (deney koşucusu test kümesiyle kesişmediğini sınar, T47).
+Denetim skor tablosunun satırlarıyla sınırlıdır (t_end ≥ ısınma + L − 1): arızası yalnız ısınmada ya da ilk L
+saniyede olan bir koşu buradan görünmez. Koşu düzeyindeki güvence bölmeden gelir (val-nominal listesi, T32); T41'in
+`check_train_nominal`'ı gibi bütün koşuya bakan denetim deney koşucusunun işidir (T47).
 """
 
 from __future__ import annotations

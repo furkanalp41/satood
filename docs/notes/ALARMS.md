@@ -74,7 +74,8 @@ tek bir segmenttir. Üç koşuluk bir örnekte (testte): çok düşük eşikte S
 ### Algoritma
 
 Kaba kuvvet (her farklı skor değerinde hattı baştan koşturmak) N saniye için O(N²)'dir; tam veri kümesinde
-(~200 val-nominal koşu × ~10 700 s ≈ 2 M saniye) kullanılamaz. Uygulama kesin sonucu O(N + n log n)'de bulur:
+(~200 val-nominal koşu × ~10 700 s ≈ 2 M saniye) kullanılamaz. Uygulama kesin sonucu O(N·k + N·log(N/64) + n log n)'de
+bulur (kayan min/max, taban araması, n açma saniyesi üzerinde kesin geçiş; pratikte < 1 s):
 
 1. Her saniye için m(t) = son k skorun en küçüğü, M(t) = en büyüğü. Alarm t'de başlayabilir ⇔ m(t) > τ ("açma
    saniyesi"); açık bir alarm t'de kapanır ⇔ M(t) ≤ τ.
@@ -106,15 +107,18 @@ Hedef hiçbir eşikte aşılmıyorsa (çok kısa veri ya da çok gevşek hedef) 
 
 ## Sızıntı kuralları (ARCHITECTURE §7.2)
 
-- Eşik yalnız **val-nominal** koşulardan (kural 2). `fit`, tek bir arızalı saniye taşıyan koşuyu reddeder.
+- Eşik yalnız **val-nominal** koşulardan (kural 2). `fit`, skor tablosunda tek bir arızalı saniye taşıyan koşuyu
+  reddeder. Tablo t_end ≥ 727 s satırlarını içerir; arızası yalnız ısınmada / ilk L saniyede olan bir koşu buradan
+  görünmez. Koşu düzeyindeki güvence bölmeden (val-nominal listesi, T32) ve deney koşucusundan (T47) gelir.
 - `fit_runs` eşiğin ayarlandığı koşuları saklar ve `to_dict()` ile sonuç kaydına girer; deney koşucusu (T47) ve
   bölme motorunun sızıntı testleri (T32) test kümesiyle kesişmediğini bu listeden sınar.
 - Hat nedenseldir: t anındaki alarm yalnız ≤ t skorlarına bağlıdır (testli).
 
 ## Mock örneği
 
-`make mock` verisinde (eğitim 10, doğrulama 6, test 4 nominal + 20 arızalı koşu; k = 5; klasik dedektörler varsayılan
-ayarlarla). Doğrulama süresi 17,8 saat: 1 / gün hedefinde bütçe 0, ölçülebilen en küçük FAR 1,35 / gün. Bütçenin
+`make mock` verisinde (`--nominal 20 --faulty 60`, varsayılan tohum; `index.parquet` sırasıyla nominal koşuların ilk
+10'u eğitim, sonraki 6'sı doğrulama, son 4'ü test; arızalı koşuların ilk 20'si test; k = 5; klasik dedektörler
+varsayılan ayarlarla). Doğrulama süresi 17,8 saat: 1 / gün hedefinde bütçe 0, ölçülebilen en küçük FAR 1,35 / gün. Bütçenin
 sıfırdan farklı olduğu bir durumu da görmek için 6 / gün (bütçe 4 segment) ayrıca denendi.
 
 | Dedektör | Hedef (/gün) | τ* | Val segment (FAR /gün) | Test-nominal FAR (/gün, 11,9 saat) | Olay recall | Nokta precision | cF1 |
@@ -134,6 +138,10 @@ sıfırdan farklı olduğu bir durumu da görmek için 6 / gün (bütçe 4 segme
   cF1 0,10'a iniyor. Yöntem, kullanmadığı bir yanlış alarm bütçesi yüzünden cezalanıyor (ADR-010'un gerekçesi).
 - Eşik araması: limit kontrolünde 64 014 saniyenin hepsi işlendi (skor düzlükleri, taban bulunamıyor) ve 0,1 s sürdü;
   Isolation Forest'ta 62 açma saniyesi, 13 ms.
+
+- **Bütçe 0'da hedef yeni veride aşılabilir.** Büşra'nın bağımsız bölmesinde (#84 incelemesi) Isolation Forest 1 / gün
+  hedefinde doğrulamada 0 segment, test-nominal'de 2,02 / gün verdi: doğrulama süresi (17,8 saat) hedefi ölçmeye
+  yetmiyor. Aşağıdaki çözünürlük sınırının somut örneği.
 
 Mock veride arızalar zayıf (T41 notu); mutlak recall değerleri yöntem karşılaştırması için anlamlı değil. Buradaki amaç
 hattın uçtan uca çalıştığını ve eşiğin hedefi tuttuğunu görmek.
