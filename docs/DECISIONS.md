@@ -45,9 +45,23 @@ yazılır. Bileşen arızalarında oransal parametre değişimi.
 **Karar:** EVALUATION_PROTOCOL'a bakınız. Tüm yöntemler aynı val-nominal FAR hedefiyle eşiklenir.
 
 ## ADR-007 — Depo özel (private) başlar, bildiri gönderiminde herkese açık
-**Durum:** Kabul (2026-10-22)
-**Karar:** Yayın öncesi bulguların erken ifşasını önlemek için GitHub deposu private başlar;
+**Durum:** Değiştirildi (2026-12-18) — ilk karar: Kabul (2026-10-22)
+**İlk karar:** Yayın öncesi bulguların erken ifşasını önlemek için GitHub deposu private başlar;
 bildiri gönderimi / v1.0 etiketinde public yapılır (`gh repo edit --visibility public`).
+**Değişiklik (2026-12-18, Furkan):** depo **herkese açık** yapıldı. Neden: GitHub Actions hesabın fatura sınırına
+takıldığı için CI 12 Kasım'dan beri hiçbir işi başlatmıyordu ("recent account payments have failed or your spending
+limit needs to be increased"); herkese açık depolarda standart Actions koşucuları ücretsiz. Geçişten hemen sonra açık
+yedi PR dalının hepsinde CI yeniden koştu ve yeşil.
+**Geçişten önce bakılanlar:** bütün git geçmişinde (her dal) gizli anahtar, token, `.env` / anahtar dosyası yok;
+`web/.vercel` ve `.claude/settings.local.json` git dışı; lisans Apache-2.0.
+**Sonuçlar:**
+- Kod, belgeler, issue ve PR tartışmaları artık herkese açık. Commit üstverisindeki e-posta adresleri (ikimizin) ve
+  `paper/phm2027_abstract.md`'deki yazar satırı da görünür.
+- İlk kararın gerekçesi (bulguların erken ifşası) şu an için boş: depoda henüz deney sonucu yok. **F5'ten (T50+)
+  itibaren sonuçların depoya nasıl gireceği ayrıca kararlaştırılmalı** (ör. `results/` bildiri gönderimine kadar git
+  dışında kalır, yalnız kod ve protokol açık olur). Açık konu; ikimizin kararı.
+- T63 "depoyu aç" adımını artık içermiyor: geriye v1.0 etiketi ve Zenodo DOI kalıyor.
+- Geri alınabilir mi: görünürlük tekrar private yapılabilir, ama bu arada alınmış kopya ve çatallar geri gelmez.
 
 ## ADR-008 — Hedef konferans: PHM Society 2027
 **Durum:** Kabul (2026-10-24, Furkan; öneri: Büşra, T06 / PR #49)
