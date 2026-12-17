@@ -1,7 +1,8 @@
-# Otokodlayıcı dedektörler (T42 LSTM-AE; T43 Transformer-AE aynı altyapıyı kullanır)
+# Otokodlayıcı dedektörler (T42 LSTM-AE, T43 Transformer-AE; ortak altyapı)
 
 Kod: `python/satood/models/autoencoder.py` (ortak `AutoencoderDetector`), `python/satood/models/lstm_ae.py`
-(`LSTMAutoencoder`) · Testler: `tests/python/test_lstm_ae.py` · Bağımlılık: `ml` ek paketi (`uv sync --extra ml`;
+(`LSTMAutoencoder`), `python/satood/models/transformer_ae.py` (`TransformerAutoencoder`) · Testler:
+`tests/python/test_lstm_ae.py` (ortak altyapı dâhil), `tests/python/test_transformer_ae.py` · Bağımlılık: `ml` ek paketi (`uv sync --extra ml`;
 torch). torch yoksa testler atlanır; `satood.models` paketinin kendisi torch'u içe aktarmaz.
 
 ## Fikir
@@ -31,6 +32,97 @@ dekoderi ters sırada ve kendi çıktısıyla besler; burada z'yi her adıma ver
 | Skor penceresi m | son 8 adım | |
 
 Hiperparametre araması T47'de, bütün yöntemlere eşit bütçeyle.
+
+## Transformer-AE (T43)
+
+Belirteç (token) bir saniyedir: 50 kanallık satır doğrusal katmanla d = 64 boyuta taşınır, sabit sinüs konum kodu
+eklenir ve zaman ekseninde öz-dikkat (self-attention) bloklarından geçer. LSTM adımları sırayla işler ve uzak
+geçmişi gizli durumunda taşımak zorundadır; öz-dikkatte her saniye pencerenin bütün saniyelerine doğrudan bakar
+(ör. tutulma girişi ile 100 saniye sonraki batarya gerilimi arasındaki ilişki tek adımda kurulur).
+
+**Neden bir kısıt şart?** Öz-dikkat, her adımın girdisini aynı adımın çıktısına kopyalayabilir. Kısıtsız bir
+Transformer "otokodlayıcı" özdeşlik fonksiyonunu öğrenir: nominal pencereyi de arızalı pencereyi de kusursuz kurar,
+yeniden kurma hatası arıza hakkında bilgi taşımaz. LSTM-AE'de bu kısa yol yoktur (bilgi tek bir gizli durumdan
+geçer). İki varyant kısa yolu iki ayrı biçimde kapatır (kararlar: Furkan, 2026-12-11):
+
+```
+bottleneck (varsayılan, ana tablo)
+  x [B, L, C] → doğrusal (C → d) + konum → enkoder blokları → zaman ortalaması → doğrusal darboğaz z [B, Z]
+              → z her konuma kopyalanır + konum → dekoder blokları → doğrusal (d → C) → x̂ [B, L, C]
+
+masked (ablasyon, E6)          m = score_last
+  x'in son m adımı maske belirteciyle değiştirilir → doğrusal + konum → enkoder blokları → doğrusal → x̂
+  kayıp ve skor yalnız son m adımda
+```
+
+- **Darboğazlı:** pencerenin bütün bilgisi Z = 32 sayıdan geçer, **LSTM-AE ile aynı genişlik**; ana tabloda iki model
+  arasındaki fark darboğaz genişliğinden gelmez. Ama eşitlik bununla sınırlı (aşağıda "Adillik"). Dekoderde bütün konumlar aynı z'yi alır, onları birbirinden
+  ayıran yalnız konum kodudur; enkoderde de konum kodu şarttır (zaman ortalaması sıradan bağımsızdır). İkisi de testli.
+- **Maskeli:** darboğaz yok; kısa yol, tahmin edilen adımların girdide hiç bulunmamasıyla kapanır. Görev yeniden
+  kurma değil kısa ufuklu **tahmindir** (son 8 saniyeyi önceki 120 saniyeden). Skor tanımıyla (son m adımın hatası)
+  doğal uyumludur, ama LSTM-AE'den hem mimari hem görev olarak ayrılır; bu yüzden ana tabloya girmez, E6'da
+  karşılaştırılır. Ortak sınıfta `loss_last()` kancası kaybı o m adımla sınırlar.
+- Dikkat nedensel maske kullanmaz: pencere sonu-hizalıdır, içindeki bütün adımlar zaten geçmiştir (nedensellik testi
+  iki varyant için de geçer).
+- Bloklar ön-normludur (pre-norm): ısınma (warm-up) takvimi olmadan sabit öğrenme oranıyla kararlı eğitilir.
+
+| Ayar | Varsayılan | Not |
+|---|---|---|
+| d / baş / katman / ileri besleme | 64 / 4 / 2 / 128 | `model={...}`; darboğazlıda enkoder ve dekoder ikişer blok |
+| Z (yalnız darboğazlı) | 32 | LSTM-AE ile aynı |
+| dropout | 0,1 | skor değerlendirme modunda alınır (aşağıda) |
+| Optimizasyon, dönem, alt örnek, m | LSTM-AE ile aynı | `AEConfig` ortak |
+
+### Mock üzerinde, LSTM-AE ile yan yana (T43)
+
+Aşağıdaki "Mock üzerinde" bölümüyle aynı bölme ve varsayılan ayarlar (eğitim 12, doğrulama 4, test 4 nominal + 20
+arızalı koşu; 16 020 / 5340 pencere); üç model aynı Linux makinede, CPU'da 6 iş parçacığıyla, tohum 0. LSTM-AE
+satırı Büşra'nın M4 ölçümünü yeniden veriyor (AUROC 0,56).
+
+| Ölçüt | LSTM-AE | Transformer-AE darboğazlı | Transformer-AE maskeli |
+|---|---|---|---|
+| Parametre | 60 114 | 144 850 | 73 650 |
+| Eğitim (30 dönem, erken durma yok) | 263 s | 2773 s | 1387 s |
+| Bir eğitim partisi (256 pencere, boş makine) | 0,12 s | 1,39 s | 0,66 s |
+| Eğitim kaybı, ilk → son dönem | 0,40 → 0,0058 | 0,21 → 0,0047 | 0,22 → 0,0058 (yalnız son 8 adım) |
+| Doğrulama kaybı, ilk → en iyi | 0,100 → 0,059 | 0,095 → 0,039 | 0,087 → 0,032 (yalnız son 8 adım) |
+| Kanal ağırlıkları (en küçük … en büyük; tabanda) | 4,6 … 100; 14 kanal | 6,3 … 100; 10 kanal | 9,0 … 100; 19 kanal |
+| Nominal skor ortalaması (tasarımda ≈ 1) | 1,12 | 1,11 | 1,01 |
+| Skorlama, 256 152 pencere | 26 s | 158 s | 81 s |
+| Bellek (tepe) | 1,1 GB | 2,6 GB | 1,7 GB |
+| AUROC, bütün | 0,556 | 0,577 | 0,577 |
+| AUROC: bias · drift · intermittent | 0,561 · 0,533 · 0,596 | 0,581 · 0,583 · 0,684 | 0,601 · 0,631 · 0,728 |
+| AUROC: noise · scale · stuck | 0,589 · 0,519 · 0,695 | 0,569 · 0,598 · 0,772 | 0,571 · 0,598 · 0,731 |
+
+- **Darboğazlı Transformer aynı Z = 32'den pencereyi daha iyi kuruyor:** doğrulama kaybı LSTM-AE'nin üçte ikisi
+  (0,039 / 0,059); aynı sayıda dönemde ve aynı darboğaz genişliğinde. Bu fark kısmen kapasite farkından da gelebilir
+  (2,4× parametre); T47'deki eşit bütçeli arama ayırır. Mock AUROC altı ailenin beşinde LSTM-AE'nin
+  üstünde, `noise`'da altında (0,569 / 0,589). Farklar küçük ve tek tohum; mock'ta arızalar ~σ_ref, nominal sinyal
+  ~50 σ_ref olduğu için (T41 notu) mutlak AUROC'lar yöntem sıralaması için kanıt değildir.
+- **Maskeli varyantın kaybı diğer ikisiyle karşılaştırılamaz** (yalnız son 8 adımın tahmin hatası). AUROC'u
+  darboğazlıyla aynı (0,577); aileye göre dağılımı farklı (drift ve intermittent'ta daha iyi, stuck'ta daha kötü).
+  E6 ablasyonu bunu gerçek veride soracak.
+- **Maliyet: CPU'da eğitim dönem başına LSTM-AE'nin ~10 katı** (darboğazlı ~90 s, maskeli ~45 s, LSTM-AE ~9 s).
+  Öz-dikkat pencere uzunluğunda karesel (128 × 128 dikkat matrisi, 4 baş, darboğazlıda 4 blok). Eğitim süresi koşu
+  sayısına değil `max_train`'e bağlı: tam veri kümesinde (20 000 pencere) darboğazlı model tohum başına ~55 dk,
+  skorlama 500 test koşusu (~5,3 M pencere) için ~55 dk (LSTM-AE ~9 dk). T47 planlanırken hesaba katılmalı; Büşra'nın
+  M4'ünde MPS eğitimi hızlandırır ama deterministik değildir (aşağıda), sonuç koşuları için karar T47'de.
+- **Adillik (Büşra, #85 incelemesi).** İki model yalnız Z = 32'de eşit. Transformer'da parametre 2,4×, parti başına
+  hesap ~7–11×, dropout 0,1 (LSTM-AE'de yok) ve 4 blok (LSTM-AE 1 katman) var. Bildiride "fark mimariden geliyor"
+  denmeyecek; doğrusu "eşit darboğaz genişliğinde, eşit olmayan kapasite ve hesapla". Ana tabloda parametre sayısı ile
+  eğitim / skorlama maliyeti birer sütun olacak (T47, T55).
+- Kapasite (d, katman, Z) ve dönem sayısı ayarlanmadı; 30. dönemde kayıp hâlâ iniyor (üç modelde de erken durma
+  olmadı). Hiperparametre araması T47'de, bütün yöntemlere eşit bütçeyle.
+
+### Ortak sınıfta düzeltilenler (#82 incelemesi)
+
+- **Değerlendirme modu.** `fit` ağı eğitim modunda bırakıyor, `score` moda dokunmuyordu. Dropout'suz LSTM-AE'de
+  fark yoktu; dropout'lu bir ağda skor her çağrıda değişiyor ve kayıttan yüklenen kopyadan ayrılıyordu (#82
+  incelemesinde dropout'lu bir deneme ağıyla ölçüm: `fit` sonrası ortalama skor 3,46, `load` sonrası 1,51). Artık `fit`, `score` ve `load` ağı `eval()` modunda bırakır;
+  `_channel_mse` bulduğu modu geri verir.
+- **Cihazdan bağımsız kayıt.** Ağırlıklar CPU'da kaydedilir ve `load(path, dataset=None, device=None)` her makinede
+  açar; `device` verilmezse eğitimdeki cihaz kullanılır. Eğitim kaydı olan `config.device` değişmez. (MPS'te
+  eğitilen bir kayıt Linux'ta açılmıyordu.)
 
 ## Skor (Büşra'nın kararları, 2026-11-24)
 
@@ -90,5 +182,5 @@ karşılaştırma için anlamlı değil. Burada amaç sürenin, belleğin ve hat
 ## Sınırlamalar / sonraki adımlar
 
 - Gerçek veri kümesi (T30) gelmeden hiperparametreler ayarlanmadı.
-- Skor tek bir pencere için; ardışık skorların yumuşatılması ve eşik T45'te.
+- Skor tek bir pencere için; ardışık skorların yumuşatılması ve eşik T45'te (`docs/notes/ALARMS.md`).
 - CI şu an yalnız `classic` ek paketini kuruyor; torch testleri CI'da atlanıyor (yerel `make check` ile koşuyor).
