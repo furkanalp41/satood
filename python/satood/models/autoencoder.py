@@ -62,6 +62,7 @@ class AutoencoderDetector(Detector):
             if not hasattr(self.config, k):
                 raise TypeError(f"bilinmeyen ayar: {k}")
             setattr(self.config, k, v)
+        _check_score_last(self.config.score_last)
         self.net: torch.nn.Module | None = None
         self.weights: np.ndarray | None = None  # [C] kanal ağırlıkları
         self.history: list[dict] = []
@@ -79,6 +80,7 @@ class AutoencoderDetector(Detector):
     # --- eğitim --------------------------------------------------------------------------------------------------
     def fit(self, train: WindowDataset, val: WindowDataset | None = None) -> AutoencoderDetector:
         cfg = self.config
+        _check_score_last(cfg.score_last, train.L)
         check_train_nominal(train)
         if val is not None:
             check_train_nominal(val)
@@ -226,3 +228,12 @@ def _subsample(idx: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
 
 def _batch(ds: WindowDataset, idx: np.ndarray, dev: torch.device) -> torch.Tensor:
     return torch.from_numpy(np.stack([ds[int(i)].x for i in idx])).to(dev)
+
+
+def _check_score_last(m, window: int | None = None) -> None:
+    """Skor penceresi 1 ≤ m ≤ L olmalı. `x[:, -0:, :]` ve m > L bütün pencereyi döndürür: skor sessizce bütün
+    pencereden hesaplanırdı (Furkan'ın #85 notu)."""
+    if isinstance(m, bool) or not isinstance(m, (int, np.integer)) or m < 1:
+        raise ValueError(f"score_last pozitif bir tam sayı olmalı, verilen: {m!r}")
+    if window is not None and m > window:
+        raise ValueError(f"score_last ({m}) pencere uzunluğunu ({window}) aşamaz")

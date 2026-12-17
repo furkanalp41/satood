@@ -29,7 +29,7 @@ dekoderi ters sırada ve kendi çıktısıyla besler; burada z'yi her adıma ver
 | Optimizasyon | Adam, lr 1e-3, parti 256, MSE | |
 | Dönem | en çok 30, val kaybı 5 dönem iyileşmezse dur | en iyi dönemin ağırlıkları geri yüklenir |
 | Eğitim / val alt örneği | 20 000 / 5000 pencere (tohumlu) | bellek: pencereler parti parti yığılır |
-| Skor penceresi m | son 8 adım | |
+| Skor penceresi m | son 8 adım | 1 ≤ m ≤ L; aksi hata (0 sessizce bütün pencereyi alırdı) |
 
 Hiperparametre araması T47'de, bütün yöntemlere eşit bütçeyle.
 
