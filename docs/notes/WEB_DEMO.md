@@ -141,9 +141,9 @@ Sayfayla oynarken görülen, arıza modeli için önemli üç davranış:
 
 ## Yayımlama
 
-`web/` klasörü statik bir sitedir (GitHub Pages, Vercel, herhangi bir dosya sunucusu). Depo şu an özel (ADR-007);
-**herkese açık yayımlama bildiri gönderimiyle birlikte ekip kararıdır**. O zamana kadar sayfa yerelde (`make
-web-serve`) ya da özel bir bağlantıyla paylaşılır. `web/make_page.py`, stil ve betiği gömülü tek dosyalık bir sayfa
+`web/` klasörü statik bir sitedir (GitHub Pages, Vercel, herhangi bir dosya sunucusu). Depo 2026-12-18'den beri
+herkese açık (ADR-007); site ise arama motorlarına kapalı tutuluyor ve bağlantının duyurulması hâlâ ekip kararı
+(aşağıda "Vercel yayını"). Sayfa yerelde `make web-serve` ile de açılır. `web/make_page.py`, stil ve betiği gömülü tek dosyalık bir sayfa
 üretir (`dist/page.html`); çekirdek dosyaları yanında, dokular `assets/` altında yayımlanır, three.js cdnjs'ten yüklenir.
 
 ## Sınırlamalar
@@ -161,5 +161,6 @@ Site 2026-11-12'de Furkan'ın isteğiyle yayına alındı (`web/deploy_vercel.sh
 https://satood-demo.vercel.app adresi de çalışır). Yalnız sayfanın çalışması için gereken dosyalar gider: `index.html`, `app.css`, `app.js`, `scene3d.js`,
 `assets/`, `dist/satood*.js`, `dist/three.min.js`. Depo kaynağı, testler ve veri gitmez; ancak derlenmiş simülatör
 çekirdeği (`satood.js`, `satood_asm.js`) herkese açık olur. Arama motorlarına kapalıdır (`vercel.json`:
-`X-Robots-Tag: noindex`), ama bağlantıyı bilen herkes açabilir. ADR-007 (depo bildiri gönderimine kadar özel) ile
-ilişkisi ekipçe teyit edilmeli; kaldırmak için: `vercel remove satood-demo`.
+`X-Robots-Tag: noindex`), ama bağlantıyı bilen herkes açabilir. Depo artık herkese açık olduğu için (ADR-007,
+2026-12-18) site kaynağın gösterdiğinden fazlasını açmıyor; `noindex`'i kaldırmak ve bağlantıyı duyurmak ayrı bir
+ekip kararı. Kaldırmak için: `vercel remove satood-demo`.
