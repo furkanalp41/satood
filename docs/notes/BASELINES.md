@@ -54,7 +54,7 @@ bütün yöntemlere eşit bütçeyle.
 skor serisi) çalıştığını ve sürelerini gösterir. Anlamlı karşılaştırma gerçek simülatör verisiyle (T30) yapılacak.
 
 ## Bilinen ortam notu
-LightGBM macOS'ta `libomp` ister (`brew install libomp`). T44'teki GBDT bu yüzden scikit-learn'ün aynı histogram
+LightGBM macOS'ta `libomp` ister (`brew install libomp`). T44'teki GBDT bu yüzden scikit-learn'ün LightGBM'den esinlenen histogram
 algoritmasını (`HistGradientBoostingClassifier`) kullanır; LightGBM bağımlılıklardan çıkarıldı (2026-12-14).
 
 Derin denetimsiz dedektörler (LSTM-AE, T42; Transformer-AE, T43) aynı `Detector` arayüzüne uyar: [AUTOENCODERS.md](AUTOENCODERS.md). Denetimli sınıflandırıcılar (1D-CNN, LSTM,

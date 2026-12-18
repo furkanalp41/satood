@@ -4,8 +4,8 @@ Girdi = T41 pencere öznitelikleri (`window_features`, kanal başına 6) + her k
 t_end'de başlayan bir arızayı pencere istatistikleri seyreltir). Etiketler, sınıf ağırlıkları, kuyruk ayıklama,
 tabakalı koşu-düzeyi val ve kural 3 denetimi torch ağlarıyla ortak (`base.supervised_split`); skor yine log-oran.
 
-Uygulama: scikit-learn `HistGradientBoostingClassifier` (LightGBM ile aynı histogram algoritması; ek yerel bağımlılık
-yok — LightGBM macOS'ta `libomp` ister). Erken durdurma koşu-düzeyindeki val kümesiyle (`X_val`), iç rastgele
+Uygulama: scikit-learn `HistGradientBoostingClassifier` (LightGBM'den esinlenen histogram algoritması; ek yerel
+bağımlılık yok — LightGBM macOS'ta `libomp` ister). Erken durdurma koşu-düzeyindeki val kümesiyle (`X_val`), iç rastgele
 pencere bölmesiyle değil (o, aynı koşunun pencerelerini iki tarafa dağıtırdı — §7.2 kural 1). torch gerektirmez
 (`classic` ek paketi).
 """

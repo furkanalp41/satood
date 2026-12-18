@@ -15,9 +15,11 @@ from satood.io import load_run, write_run  # noqa: E402
 from satood.mock import generate_run  # noqa: E402
 from satood.models.base import (  # noqa: E402
     balanced_class_weights,
+    family_codes,
     labelled_indices,
     log_odds_fault,
     stratified_run_split,
+    supervised_split,
 )
 from satood.models.gbdt import GBDTClassifier  # noqa: E402
 from satood.schema_gen import FAULT_FAMILIES  # noqa: E402
@@ -168,10 +170,60 @@ def test_forbidden_family_in_training_or_validation_is_rejected(root, norm, trai
     assert det.meta["forbidden_families"] == sorted([FAULT_FAMILIES["bias"], FAULT_FAMILIES["stuck"]])
 
 
+def _sneaky(root, rid, t_onset, t_end, seed):
+    """Yasak ailenin hiçbir etiketli penceresi olmayan koşusu (pencere düzeyindeki bir denetim kaçırır)."""
+    if not (root / "runs" / rid).exists():
+        fault = {**_fault("bias"), "t_onset": t_onset, "t_end": t_end}
+        write_run(root, generate_run(rid, seed=seed, duration_s=DURATION, fault=fault))
+    return rid
+
+
+def test_forbidden_family_is_checked_per_run_not_per_window(root, norm):
+    # Kural 3 koşu düzeyinde: yasak ailenin koşusu nominal pencereleriyle de eğitime/val'e giremez. stride 4 ve
+    # L = 32 ile pencere uçları t ≡ 3 (mod 4): [1300, 1303) hiçbir uca düşmüyor; [300, 400) tamamen ısınmada.
+    between = _sneaky(root, "sneaky_between", 1300.0, 1303.0, seed=901)
+    warmup = _sneaky(root, "sneaky_warmup", 300.0, 400.0, seed=902)
+    clean = NOMINAL[:5] + [r for r in FAULTY if not r.startswith("bias")]
+    for rid in (between, warmup):
+        ds = WindowDataset(root, [*clean, rid], norm, L=L, stride=4, channels=CHANNELS)
+        fam, _ = ds.window_targets()
+        assert not (fam[ds.run_indices([rid])] == FAULT_FAMILIES["bias"]).any()  # pencere düzeyinde görünmez
+        with pytest.raises(ValueError, match="kural 3"):
+            GBDTClassifier(max_iter=5).fit(ds, forbidden_families=["bias"])
+        val = WindowDataset(root, [NOMINAL[5], "drift_7", rid], norm, L=L, stride=4, channels=CHANNELS)
+        with pytest.raises(ValueError, match="kural 3"):
+            GBDTClassifier(max_iter=5).fit(WindowDataset(root, clean, norm, L=L, stride=4, channels=CHANNELS),
+                                           val=val, forbidden_families=["bias"])
+
+
+def test_internal_validation_runs_never_contribute_training_windows(train):
+    # Kural 1: iç val koşularının hiçbir penceresi eğitimde değil; val pencereleri yalnız val koşularından.
+    sp = supervised_split(train, None, (), 0.2, None, None, seed=0)
+    val_windows = train.run_indices(sp.val_runs)
+    assert np.intersect1d(sp.train_idx, val_windows).size == 0
+    assert np.isin(sp.val_idx, val_windows).all() and sp.val_ds is train
+
+
+def test_validation_without_fault_windows_and_unknown_family_codes_are_errors(root, norm, train):
+    only_nominal = WindowDataset(root, NOMINAL[6:], norm, L=L, stride=4, channels=CHANNELS)
+    clean = WindowDataset(root, NOMINAL[:6] + FAULTY, norm, L=L, stride=4, channels=CHANNELS)
+    with pytest.raises(ValueError, match="arıza penceresi yok"):
+        GBDTClassifier(max_iter=5).fit(clean, val=only_nominal)
+    with pytest.raises(ValueError, match="bilinmeyen arıza ailesi kodu"):
+        family_codes([99])
+
+
 def test_classes_and_run_level_split_are_recorded(fitted, train):
     _, det = fitted
     assert det.classes.tolist() == [0, *sorted(FAULT_FAMILIES[f] for f in SEEN)]
     assert not set(det.meta["train_runs"]) & set(det.meta["val_runs"])
+
+
+def test_diagnosis_never_answers_nominal(fitted, test_ds):
+    # Karar 5: teşhis arıza sınıfları arasında; nominal pencerede bile bir arıza ailesi döner.
+    _, det = fitted
+    x = test_ds.iter_run("t_nom_0")[0][::50]
+    assert set(det.diagnose(x)) <= set(det.classes[1:].tolist())
 
 
 def test_detects_and_diagnoses_seen_families(fitted, test_ds):
@@ -222,6 +274,7 @@ def test_save_load_round_trip_and_dataset_guard(fitted, test_ds, root, norm, tmp
     x = np.stack([test_ds[i].x for i in (0, 2000)])
     np.testing.assert_array_equal(back.score(x), det.score(x))
     np.testing.assert_array_equal(back.diagnose(x), det.diagnose(x))
+    np.testing.assert_array_equal(back.classes, det.classes)  # sınıf sırası (teşhis bütün pencerelerde ona bağlı)
     assert back.config_dict() == det.config_dict() and back.meta == det.meta
     with pytest.raises(ValueError, match="normalizasyon"):
         type(det).load(path, dataset=WindowDataset(root, NOMINAL[:1], Normalizer.fit(root, NOMINAL[:2]), L=L,
@@ -255,3 +308,39 @@ def test_regularisation_settings_reach_the_network_and_optimizer(train):
     decayed = CNN1DClassifier(weight_decay=0.5, **one).fit(train)
     w0, w1 = (d.net.state_dict()["head.1.weight"] for d in (plain, decayed))
     assert w1.norm() < w0.norm()
+
+
+def test_torch_models_keep_the_best_epoch_and_score_in_eval_mode(train):
+    # En iyi dönem geri yüklenir (son dönem değil); logits() dropout'u kapatır (çağıran train() bıraksa da).
+    pytest.importorskip("torch")
+    import torch
+
+    from satood.models.supervised import CNN1DClassifier
+
+    det = CNN1DClassifier(model={"width": 8, "dropout": 0.5}, max_epochs=6, patience=6, lr=3e-2, max_train=3000,
+                          seed=0).fit(train)
+    sp = supervised_split(train, None, (), det.config.val_fraction, det.config.max_train, det.config.max_val, 0)
+    w = torch.as_tensor(det.class_weights, dtype=torch.float32)
+    assert det._val_loss(sp.val_ds, sp.val_idx, sp.y_val, w, torch.device("cpu")) == pytest.approx(
+        det.meta["best_val"], rel=1e-6)
+    x = np.stack([train[i].x for i in (0, 500, 1000)])
+    ref = det.score(x)
+    det.net.train()
+    np.testing.assert_array_equal(det.score(x), ref)
+
+
+def test_torch_load_on_another_device_and_config_is_not_shared(fitted, test_ds, tmp_path):
+    kind, det = fitted
+    if kind == "gbdt":
+        return
+    from satood.models.supervised import ClfConfig
+
+    path = tmp_path / "m.bin"
+    det.save(path)
+    back = type(det).load(path, dataset=test_ds, device="cpu")
+    assert next(back.net.parameters()).device.type == "cpu" and back.config.device == det.config.device
+    shared = ClfConfig(max_epochs=3)
+    a, b = type(det)(shared), type(det)(shared, max_epochs=7)
+    assert (a.config.max_epochs, b.config.max_epochs, shared.max_epochs) == (3, 7, 3)
+    with pytest.raises(ValueError, match="max_epochs"):
+        type(det)(max_epochs=0).fit(test_ds)

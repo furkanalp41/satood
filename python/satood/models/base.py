@@ -71,8 +71,10 @@ def family_codes(families) -> set[int]:
             if f not in FAULT_FAMILIES:
                 raise ValueError(f"bilinmeyen arıza ailesi: {f}")
             out.add(FAULT_FAMILIES[f])
-        else:
+        elif int(f) in FAULT_FAMILIES.values():
             out.add(int(f))
+        else:  # bilinmeyen kod sessizce geçseydi kural 3 hiçbir şeyi yasaklamadan "denetlenmiş" görünürdü
+            raise ValueError(f"bilinmeyen arıza ailesi kodu: {f}")
     return out
 
 
@@ -220,5 +222,9 @@ def supervised_split(train: WindowDataset, val: WindowDataset | None, forbidden,
         raise ValueError(f"val'de eğitimde görülmemiş aile var: {unseen} (görülen aileler eğitimde olmalı)")
     if len(tr_idx) == 0 or len(va_idx) == 0:
         raise ValueError("eğitim ve doğrulama için pencere gerekli")
+    if not (va_fam > 0).any():
+        # Otokodlayıcıda val nominal olmak zorunda, burada ID arıza içermek zorunda (aynı imza, zıt gereksinim):
+        # yalnız nominal val'de erken durdurma ve sınıf kaybı teşhisi ölçmez (#87 incelemesi).
+        raise ValueError("doğrulama kümesinde arıza penceresi yok — denetimli val görülen arıza ailelerini içermeli")
     return SupervisedSplit(tr_idx, np.searchsorted(classes, tr_fam), val_ds, va_idx, np.searchsorted(classes, va_fam),
                            classes, train_runs, val_runs)

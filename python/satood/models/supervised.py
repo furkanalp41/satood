@@ -3,7 +3,7 @@
 Nominal + **görülen** arıza aileleriyle eğitilir; pencere etiketi `fault_family(t_end)` (0 = nominal). Bir dedektör iki
 şey verir (ARCHITECTURE §7.3):
 - **tespit skoru**  `log(1 − p₀) − log p₀ = logsumexp(z_arıza) − z₀` — `1 − p(nominal)` ile monoton (aynı AUROC ve FAR
-  eşiği) ama düşük FAR'da float'ta 1,0'a doymaz (karar 4);
+  eşiği) ama float'ta iki uçta da doymaz (karar 4; yumuşatma bu uzayda);
 - **teşhis**        `diagnose(x)` → arıza sınıfları arasında argmax'ın aile kodu (yalnız ID raporlanır; OOD'de tanım
   gereği yanlıştır).
 Sınıf dengesizliği ağırlıklı çapraz entropiyle (`w_k = n / (K·n_k)`, kırpılmış); "kuyruk" pencereleri eğitimden
@@ -15,6 +15,7 @@ torch `ml` ek paketinden; bu modül içe aktarılınca yüklenir.
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -62,7 +63,8 @@ class ClassifierDetector(Detector):
 
     def __init__(self, config: ClfConfig | None = None, **overrides):
         model = overrides.pop("model", {})
-        self.config = config or ClfConfig()
+        # kopya: iki dedektör aynı ClfConfig nesnesiyle kurulursa birinin ayarı ötekini değiştirmesin
+        self.config = copy.deepcopy(config) if config is not None else ClfConfig()
         for k, v in overrides.items():
             if not hasattr(self.config, k):
                 raise TypeError(f"bilinmeyen ayar: {k}")
@@ -82,6 +84,8 @@ class ClassifierDetector(Detector):
     def fit(self, train: WindowDataset, val: WindowDataset | None = None,
             forbidden_families=()) -> ClassifierDetector:
         cfg = self.config
+        if cfg.max_epochs < 1:
+            raise ValueError(f"max_epochs en az 1 olmalı, verilen: {cfg.max_epochs}")
         sp = supervised_split(train, val, forbidden_families, cfg.val_fraction, cfg.max_train, cfg.max_val, cfg.seed)
         self.classes = sp.classes
         self.class_weights = balanced_class_weights(sp.y_train, np.arange(len(sp.classes)), cfg.weight_clip,
@@ -116,7 +120,9 @@ class ClassifierDetector(Detector):
                 stale += 1
                 if stale >= cfg.patience:
                     break
-        self.net.load_state_dict(best_state)
+        if best_state is None:  # her dönemde val kaybı NaN (ıraksama): en iyi dönem yok
+            raise RuntimeError(f"hiçbir dönemde sonlu doğrulama kaybı yok: {[h['val'] for h in self.history]}")
+        self.net.load_state_dict(best_state)  # son dönem değil, en iyi dönem
         self.net.eval()
         self.meta = {"channels": list(train.channels), "window": train.L,
                      "normalizer_runs_hash": train.normalizer_meta.get("runs_hash"),
@@ -143,6 +149,7 @@ class ClassifierDetector(Detector):
     def logits(self, x: np.ndarray) -> np.ndarray:
         if self.net is None:
             raise RuntimeError("önce fit (ya da load)")
+        self.net.eval()  # dropout kapalı: çağıran ağı eğitim modunda bıraksa da skor deterministik
         dev = next(self.net.parameters()).device
         out = []
         for b in range(0, len(x), self.config.batch_size):
@@ -169,13 +176,19 @@ class ClassifierDetector(Detector):
     def save(self, path: Path) -> None:
         if self.net is None:
             raise RuntimeError("önce fit")
-        torch.save({"state_dict": self.net.state_dict(), "config": json.dumps(self.config_dict()),
+        # Ağırlıklar CPU'da kaydedilir: MPS/CUDA'da eğitilen bir kayıt o cihazın olmadığı makinede de açılır (#82).
+        state = {k: v.detach().cpu() for k, v in self.net.state_dict().items()}
+        torch.save({"state_dict": state, "config": json.dumps(self.config_dict()),
                     "classes": self.classes.tolist(), "class_weights": self.class_weights.tolist(),
                     "meta": json.dumps(self.meta), "history": json.dumps(self.history)}, Path(path))
 
     @classmethod
-    def load(cls, path: Path, dataset: WindowDataset | None = None) -> ClassifierDetector:
-        body = torch.load(Path(path), weights_only=True)
+    def load(cls, path: Path, dataset: WindowDataset | None = None,
+             device: str | None = None) -> ClassifierDetector:
+        """Kaydı yükler (AutoencoderDetector.load ile aynı sözleşme). `dataset` verilirse kanal listesi, pencere ve
+        normalizasyon kimliği uyuşmalı. `device`: ağın yükleneceği cihaz; None = eğitimdeki (`config.device`),
+        o değişmez (ör. MPS'te eğitilmiş kaydı Linux'ta açmak için `device="cpu"`)."""
+        body = torch.load(Path(path), map_location="cpu", weights_only=True)
         cfg = json.loads(body["config"])
         saved = cfg.pop("name")
         if saved != cls.name:
@@ -186,8 +199,9 @@ class ClassifierDetector(Detector):
         det.classes = np.asarray(body["classes"], dtype=np.int64)
         det.class_weights = np.asarray(body["class_weights"], dtype=np.float64)
         check_dataset_identity(det.meta, dataset)
-        det.net = det.build(len(det.meta["channels"]), det.meta["window"], len(det.classes)).to(det.config.device)
+        det.net = det.build(len(det.meta["channels"]), det.meta["window"], len(det.classes))
         det.net.load_state_dict(body["state_dict"])
+        det.net.to(device or det.config.device)
         det.net.eval()
         return det
 

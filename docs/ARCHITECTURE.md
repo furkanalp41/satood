@@ -410,7 +410,9 @@ flowchart LR
 | Denetimli | GBDT (pencere öznitelikleri) | nominal + görülen aileler | `1 − p(nominal)`¹ |
 
 ¹ Kodda log-oran olarak: `log(1 − p₀) − log p₀`. Monoton dönüşüm, sıralama aynı → AUROC/AUPRC ve FAR eşiği aynı;
-ama düşük FAR'da `1 − p₀` float'ta 0'a doyar, log-oran doymaz (T44, docs/notes/SUPERVISED.md).
+ama `1 − p₀` float'ta iki uçta da doyar (p₀ → 1'de 0'a, p₀ → 0'da 1'e), log-oran doymaz (T44,
+docs/notes/SUPERVISED.md). Eşdeğerlik yalnız **sıra** eşdeğerliğidir: kalıcılık filtresinin yumuşatması (T45) ve
+varsa skor birleştirme log-oran uzayında yapılır; `1 − p₀` uzayında aynı alarmları vermez.
 
 Denetimli modeller ayrıca aile sınıfını kestirir (teşhis); OOD'de bu tahmin zorunlu olarak yanlıştır,
 bu yüzden **tespit** değerlendirmesi ikili skorla, **teşhis** ayrıca (yalnız ID) raporlanır.
