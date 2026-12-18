@@ -156,8 +156,9 @@ web-serve`) ya da özel bir bağlantıyla paylaşılır. `web/make_page.py`, sti
 
 ## Vercel yayını
 
-Site 2026-11-12'de Furkan'ın isteğiyle https://satood-demo.vercel.app adresinde yayına alındı (`web/deploy_vercel.sh --prod`;
-önce `make web`). Yalnız sayfanın çalışması için gereken dosyalar gider: `index.html`, `app.css`, `app.js`, `scene3d.js`,
+Site 2026-11-12'de Furkan'ın isteğiyle yayına alındı (`web/deploy_vercel.sh --prod`; önce `make web`). Adres
+2026-11-28'den beri **https://satood.dev** (alan adı Vercel üzerinden alındı, `satood-demo` projesine bağlı; eski
+https://satood-demo.vercel.app adresi de çalışır). Yalnız sayfanın çalışması için gereken dosyalar gider: `index.html`, `app.css`, `app.js`, `scene3d.js`,
 `assets/`, `dist/satood*.js`, `dist/three.min.js`. Depo kaynağı, testler ve veri gitmez; ancak derlenmiş simülatör
 çekirdeği (`satood.js`, `satood_asm.js`) herkese açık olur. Arama motorlarına kapalıdır (`vercel.json`:
 `X-Robots-Tag: noindex`), ama bağlantıyı bilen herkes açabilir. ADR-007 (depo bildiri gönderimine kadar özel) ile

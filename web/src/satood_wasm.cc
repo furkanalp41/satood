@@ -306,6 +306,10 @@ SAT_API int sat_add_sensor_fault(int channel, int kind, double severity, double 
 SAT_API int sat_add_component_fault(int kind, int index, double value, double t_on, double t_off) {
     Sim& s = sim();
     if (kind < CF_PANEL_ETA || kind > CF_FACE_ALPHA) return -1;
+    // The coating hook is the fraction of the remaining absorptance that is lost (T21b): outside [0, 1] a face would
+    // absorb more than all, or less than none, of the incident light. The dataset injector rejects such a severity;
+    // the demo has a free severity box, so it clamps (NaN becomes 0).
+    if (kind == CF_FACE_ALPHA) value = std::min(1.0, std::max(0.0, value));
     s.component_faults.push_back({s.next_id, kind, index, value, t_on, t_off});
     return s.next_id++;
 }

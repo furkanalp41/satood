@@ -198,6 +198,26 @@ TEST(WebApi, DemoFaultsActAndCanBeRemoved) {
     EXPECT_NEAR(degraded[dep] / healthy[dep], 0.5, 0.02);
     sat_clear_faults();
 
+    // The coating severity is a fraction: the free severity box of the page cannot push the absorptance of a face
+    // above 1 or below 0 (5 acts as 1, -2 as no fault at all).
+    const int face = 4;  // +Z
+    const int label = sat_row_offset("fault_active");
+    auto coated = [&](double severity) {
+        start();
+        EXPECT_GT(sat_add_component_fault(6, face, severity, 0.0, -1.0), 0);
+        std::vector<double> row = run(300);
+        row[label] = 0.0;  // compare the physics; the label is set by any registered fault
+        return row;
+    };
+    const std::vector<double> full = coated(1.0);
+    EXPECT_EQ(coated(5.0), full);
+    start();
+    const std::vector<double> clean = run(300);
+    EXPECT_EQ(coated(-2.0), clean);
+    const int tz = sat_row_offset("temp_true") + face;
+    EXPECT_GT(full[tz], clean[tz] + 0.5);  // and the fully darkened face is warmer
+    sat_clear_faults();
+
     // Channels written after the sensor-fault phase cannot be targets; neither can unknown kinds.
     EXPECT_EQ(sat_add_sensor_fault(channel("pl.state"), 0, 1.0, 0.0, -1.0), -1);
     EXPECT_EQ(sat_add_sensor_fault(channel("fsw.mode"), 0, 1.0, 0.0, -1.0), -1);
