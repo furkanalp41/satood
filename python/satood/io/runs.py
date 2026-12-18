@@ -68,7 +68,9 @@ def load_run(path: Path) -> RunData:
     return run
 
 
-def write_index(root: Path, rows: list[dict]) -> Path:
+def write_index(root: Path, rows: list[dict], columns: list[str] | None = None) -> Path:
+    """`columns` verilirse sütunlar o sırada ve satır yokken de yazılır (boş veri kümesi geçerli bir index'tir)."""
     out = Path(root) / "index.parquet"
-    pd.DataFrame(rows).sort_values("run_id").to_parquet(out, index=False)
+    Path(root).mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows, columns=columns).sort_values("run_id").to_parquet(out, index=False)
     return out

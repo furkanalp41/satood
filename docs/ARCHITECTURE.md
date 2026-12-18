@@ -368,8 +368,9 @@ data/satood-v1.0/
 - Koşu süresi: 2 yörünge ≈ 11 400 s (ilk 600 s ısınma/yerleşme, etiketsiz ve değerlendirme dışı).
 - **v1.0 hedef boyut:** ~300 nominal + ~12 aile × ~200 arızalı ≈ 2 700 koşu (~4,3 GB Parquet; ölçülen
   ~1,6 MB/koşu, T23 — docs/notes/DATA_PIPELINE.md).
+  **small** reçetesi (~%10) geliştirme için; tam sürüm üretimi disk planı ile (bkz. risk R4): ham CSV koşu başına
+  10–13 MB olduğu için T22 partiler hâlinde koşturur, dönüştürür ve hamı siler.
 - Ham koşu dizini (`raw/<run_id>/`, T22 → T23 sözleşmesi) ve dönüştürücünün denetimleri: docs/notes/DATA_PIPELINE.md.
-  **small** reçetesi (~%10) geliştirme için; tam sürüm üretimi disk planı ile (bkz. risk R4).
 - Yayın: Zenodo (DOI) + dataset card (`docs/DATASET_CARD.md`, Faz 3).
 
 ---
