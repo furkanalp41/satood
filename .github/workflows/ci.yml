@@ -18,6 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
+      # satood_run: Trick'siz referans koşu; test_vv ve test_convert'in uçtan uca testleri onu koşturur (yoksa atlanır)
+      - run: sudo apt-get update && sudo apt-get install -y libgtest-dev cmake g++
+      - run: cmake -S tests/cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release && cmake --build build/cpp -j --target satood_run
       - run: uv sync --extra classic
       - run: uv run ruff check .
       - run: uv run pytest -q

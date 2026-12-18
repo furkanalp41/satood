@@ -175,6 +175,11 @@ Koşu sonunda `events.json` (Trick'te "shutdown" job'ı, `satood_run`'da `--even
 arıza hiç etkin olmadığı için listeye girmez; etiketlerle tutarlıdır (#77 incelemesi). Anahtarlar mock üretecinin
 (`satood.mock`) olay kayıtlarıyla aynıdır; `family_code`, `target_id`, `profile`, `p` ektir.
 
+**Son satır.** Simülatör `t = 0 … duration_s` yazar (`duration_s + 1` satır) ve ucu açık bir arıza son satırda
+(`t = duration_s`) hâlâ etkindir; olay listesindeki kırpılmış `t_end = duration_s` ise yarı açık aralıkta o satırı
+dışlar. Veri kümesi `t ∈ [0, duration_s)` olduğu için dönüştürücü (T23) bu satırı telemetriden ve etiketlerden birlikte
+atar; simülatör değişmez (#89 incelemesi).
+
 ## 7. Kullanım
 
 **Trick girdi dosyası** (`sim/RUN_fault/input.py` örnek):

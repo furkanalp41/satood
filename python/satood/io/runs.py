@@ -42,7 +42,10 @@ def write_run(root: Path, run: RunData) -> Path:
     tmp.mkdir(parents=True, exist_ok=True)
     tel = run.telemetry.astype({c: "float32" for c in CHANNEL_NAMES})
     lab = run.labels.astype(LABEL_DTYPES)
-    tel.to_parquet(tmp / "telemetry.parquet", compression="zstd", index=False)
+    # BYTE_STREAM_SPLIT: float32'nin 4 baytını ayrı akışlara dizer; üs/yüksek baytlar komşu satırlarda neredeyse
+    # aynı olduğu için zstd onları iyi sıkıştırır. Kayıpsız; 11 400 s'lik koşuda 2,6 → 1,6 MB (DATA_PIPELINE.md).
+    tel.to_parquet(tmp / "telemetry.parquet", compression="zstd", index=False,
+                   use_byte_stream_split=CHANNEL_NAMES, use_dictionary=False)
     lab.to_parquet(tmp / "labels.parquet", compression="zstd", index=False)
     (tmp / "events.json").write_text(json.dumps(run.events, indent=2))
     (tmp / "params.json").write_text(json.dumps(run.params, indent=2, sort_keys=True))
@@ -65,7 +68,9 @@ def load_run(path: Path) -> RunData:
     return run
 
 
-def write_index(root: Path, rows: list[dict]) -> Path:
+def write_index(root: Path, rows: list[dict], columns: list[str] | None = None) -> Path:
+    """`columns` verilirse sütunlar o sırada ve satır yokken de yazılır (boş veri kümesi geçerli bir index'tir)."""
     out = Path(root) / "index.parquet"
-    pd.DataFrame(rows).sort_values("run_id").to_parquet(out, index=False)
+    Path(root).mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows, columns=columns).sort_values("run_id").to_parquet(out, index=False)
     return out
