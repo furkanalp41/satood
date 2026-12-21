@@ -255,9 +255,14 @@ def run_campaign(recipe: Recipe, raw_root: Path, backend=None, jobs: int = 1, se
 
     for lo in range(0, len(todo), batch if out_root else max(len(todo), 1)):
         chunk = todo[lo:lo + batch] if out_root else todo
-        with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:  # işçiler alt süreç bekler: iş parçacığı yeter
+        pool = ThreadPoolExecutor(max_workers=max(1, jobs))  # işçiler alt süreç bekler: iş parçacığı yeter
+        try:
             for future in as_completed([pool.submit(execute_run, e, raw_root, backend, provenance) for e in chunk]):
                 finished(future.result())
+        finally:
+            # Ctrl-C: sıradaki koşular iptal edilir, süren koşular biter ya da `.tmp_*` olarak kalır (sonraki
+            # çağrı yeniden koşar). Bu olmadan kesme, kuyruktaki bütün koşular bitene kadar beklerdi.
+            pool.shutdown(wait=True, cancel_futures=True)
         if out_root:
             convert.convert_all(raw_root, out_root, jobs=max(1, jobs))
             for e in chunk:  # veri kümesine giren koşunun ham hâli silinir; reddedilen inceleme için kalır

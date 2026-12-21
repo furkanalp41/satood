@@ -498,6 +498,26 @@ def test_a_failed_run_leaves_no_run_directory_and_does_not_stop_the_campaign(tmp
 
 
 @needs_sim
+def test_an_interrupt_stops_the_queue_and_the_next_call_resumes(tmp_path):
+    class Interrupted(HostBackend):  # ikinci koşu sürerken Ctrl-C
+        def simulate(self, work):
+            if work.name.endswith("run_00001"):
+                raise KeyboardInterrupt
+            super().simulate(work)
+
+    with pytest.raises(KeyboardInterrupt):
+        campaign(tmp_path, backend=Interrupted(), jobs=1)
+    raw = tmp_path / "raw"
+    names = sorted(p.name for p in raw.iterdir() if p.is_dir())
+    # Kuyruk durdu: kesilen koşu yarım, sıradakilerin çoğu hiç başlamadı (kesme ana iş parçacığına ulaşana kadar
+    # işçi bir koşu daha almış olabilir).
+    assert ".tmp_run_00001" in names and "run_00000" in names and "run_00005" not in names and len(names) <= 3
+    recipe, resumed, _ = campaign(tmp_path)
+    assert resumed.done >= 4 and resumed.done + resumed.skipped == 6
+    assert status(recipe, raw) == {"planned": 6, "done": 6, "failed": []}
+
+
+@needs_sim
 def test_a_truncated_simulator_output_is_a_failure(tmp_path):
     class Short(HostBackend):
         def simulate(self, work):

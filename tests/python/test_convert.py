@@ -237,7 +237,9 @@ VIOLATIONS = {
     "family_code mismatch": (_event("family_code", 2), "family_code"),
     "target_id mismatch": (_event("target_id", 1), "target_id"),
     "non-integer fault_id": (_both("fault_id", "a"), "fault_id"),
-    "fault_id overflows int16": (_both("fault_id", 40000), "fault_id"),
+    # ileti aralığı anmalı: yalnız "fault_id" etiket uyuşmazlığı iletisiyle de eşleşir ve aralık denetimi kaldırılsa
+    # test yine geçerdi (#89 yeniden incelemesi)
+    "fault_id overflows int16": (_both("fault_id", 40000), "0…32767"),
     "severity overflows float32": (_both("severity", 1e40), "float32"),
     "duplicate fault_id": (lambda run: run.events.append(dict(run.events[0])), "yineleniyor"),
     "two faults in one run": (_second_fault, "en çok 1 arıza"),
@@ -360,6 +362,10 @@ def test_conversion_is_resumable_and_rejected_json_accumulates(raw, tmp_path):
     assert (out / "runs" / "run_00000" / "telemetry.parquet").stat().st_mtime_ns == before
     assert (out / "runs" / "run_00002").exists()
     assert set(json.loads((out / "rejected.json").read_text())) == {"run_00001"}  # 1. partinin reti korunur
+    # Reddedilen koşu düzeltilip yeniden gelince kabul edilir ve ret listesinden düşer.
+    mock_raw(raw, "run_00001", 2, BIAS)
+    assert convert_all(raw, out) == {}
+    assert json.loads((out / "rejected.json").read_text()) == {} and (out / "runs" / "run_00001").exists()
 
 
 def test_a_regenerated_raw_run_does_not_silently_keep_the_old_output(raw, tmp_path):
