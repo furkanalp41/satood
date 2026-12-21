@@ -115,6 +115,20 @@ class WindowDataset:
             out[sel] = run.active[self._end_of[sel]]
         return out
 
+    def window_targets(self) -> tuple[np.ndarray, np.ndarray]:
+        """Denetimli eğitim için (kopyasız): `fault_family(t_end)` [N] ve pencere içindeki arızalı satır sayısı [N].
+
+        İkincisi "kuyruk" pencerelerini bulur: t_end nominal ama pencere arıza imzası taşıyor (T44 karar 2)."""
+        family = np.zeros(len(self), dtype=np.int16)
+        n_active = np.zeros(len(self), dtype=np.int32)
+        for k, run in enumerate(self.runs):
+            sel = self._run_of == k
+            ends = self._end_of[sel]
+            cs = np.concatenate([[0], np.cumsum(run.active, dtype=np.int64)])
+            family[sel] = run.family[ends]
+            n_active[sel] = cs[ends + 1] - cs[ends + 1 - self.L]
+        return family, n_active
+
     def iter_run(self, run_id: str) -> tuple[np.ndarray, pd.DataFrame]:
         """Bir koşunun stride-1 pencereleri (test/skorlama): görünüm [m, L, C] + her pencerenin t_end/etiketleri."""
         run = next((r for r in self.runs if r.run_id == run_id), None)
