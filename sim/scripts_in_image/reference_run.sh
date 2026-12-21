@@ -7,11 +7,7 @@
 set -euo pipefail
 
 bin=build/satood_run
-mkdir -p build
-# Kaynaklardan biri ikiliden yeniyse (ya da ikili yoksa) yeniden derle.
-if [ ! -x "$bin" ] || [ -n "$(find models ../tests/cpp/tools -type f -newer "$bin" -print -quit)" ]; then
-    g++ -O2 -std=c++17 -Wall -I models ../tests/cpp/tools/satood_run.cc models/*/src/*.cpp -o "$bin"
-fi
+bash scripts_in_image/build_reference.sh
 run="${1:-RUN_nominal}"
 if [ "$run" = RUN_nominal ]; then
     "$bin" --out RUN_nominal/host_telemetry.csv

@@ -3,7 +3,7 @@ GHCR_IMAGE ?= ghcr.io/furkanalp41/satood-trick:25.1.1
 DOCKER_RUN  = docker run --rm -it -v $(CURDIR):/work -w /work $(IMAGE)
 DOCKER_EXEC = docker run --rm -v $(CURDIR):/work -w /work/sim $(IMAGE)
 
-.PHONY: pull push-image image shell sim run-nominal run-fault sim-clean test-cpp test-py lint codegen tasks prompts mock dataset-convert check claude plan web web-test web-serve
+.PHONY: pull push-image image shell sim run-nominal run-fault run-campaign campaign sim-clean test-cpp test-py lint codegen tasks prompts mock dataset-convert check claude plan web web-test web-serve
 
 pull:             ## Hazır Trick imajını GHCR'den çek (derlemeye gerek yok; gh'de read:packages yetkisi gerekir)
 	gh auth token | docker login ghcr.io -u "$$(gh api user --jq .login)" --password-stdin
@@ -43,6 +43,19 @@ run-fault: sim    ## RUN_fault koşusu (8 arıza: altı sensör ailesi + iki bil
 	$(DOCKER_EXEC) bash -c './S_main_*.exe RUN_fault/input.py > RUN_fault/run.log 2>&1 || (tail -30 RUN_fault/run.log; exit 1)'
 	$(DOCKER_EXEC) bash scripts_in_image/reference_run.sh RUN_fault
 	uv run python scripts/sim_fault_check.py
+
+run-campaign: sim ## Duman reçetesi Trick ile uçtan uca + aynı params.json ile Trick ↔ Spacecraft karşılaştırması (T22)
+	uv run python scripts/sim_campaign_check.py
+
+# Kampanya (T22). Örnek: make campaign RECIPE=small JOBS=8
+#                        make campaign RECIPE=full OUT=data/satood-v1.0 VERSION=1.0 JOBS=8
+# BACKEND=trick (varsayılan, Docker; önce `make sim`) ya da host (Trick'siz zamanlayıcı; önce `make test-cpp`).
+# Ham koşular RAW altına (varsayılan raw/<reçete>). OUT verilirse koşular partiler hâlinde dönüştürülür ve ham
+# hâlleri silinir (ham CSV koşu başına ~13 MB; 3 000 koşu ham hâlde ~38 GB tutardı).
+campaign:         ## Kampanya reçetesini koştur (kaldığı yerden devam eder): make campaign RECIPE=small JOBS=8
+	uv run python -m satood.campaign run configs/campaign/$(or $(RECIPE),small).yaml \
+		--raw $(or $(RAW),raw/$(or $(RECIPE),small)) --backend $(or $(BACKEND),trick) --jobs $(or $(JOBS),4) \
+		$(if $(OUT),--convert-to $(OUT) --version $(VERSION))
 
 sim-clean:
 	$(DOCKER_EXEC) bash -c 'trick-CP -c 2>/dev/null; rm -rf build S_main_*.exe S_source.* makefile .S_library_* trick.zip RUN_*/log_* RUN_*/S_* RUN_*/*.header'
