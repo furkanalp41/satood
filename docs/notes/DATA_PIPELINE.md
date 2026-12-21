@@ -59,7 +59,9 @@ Komut: `make dataset-convert RAW=raw OUT=data/satood-v1.0 VERSION=1.0 JOBS=4`
 
 ### Ham koşu dizini (T22 → T23 sözleşmesi)
 
-Yönü Furkan #89 incelemesinde verdi (2026-12-17; #22'deki sorulara cevap); kesin hâli T22 görev dosyasında yazılır.
+Yönü Furkan #89 incelemesinde verdi (2026-12-17; #22'deki sorulara cevap); T22 bu hâliyle uyguladı. Dizini yazan
+taraf, `params.json`'ın diğer anahtarları (`orbit`, `payload`, `initial`, `preroll`, `preroll_check`, `regime`, …) ve
+koşucunun dizin durumları (`.tmp_*`, `.failed_*`): [CAMPAIGN.md](CAMPAIGN.md) §5–§6.
 
 ```
 raw/run_00042/         # koşu kimliği run_NNNNN; T22 dizini bitince yerine taşır (atomik), her alt dizin bir koşu

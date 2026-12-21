@@ -90,7 +90,7 @@ satood/
 ├── configs/                 # TEK DOĞRULUK KAYNAKLARI
 │   ├── channels.yaml        # telemetri sözlüğü → C++ header + Python şema üretilir
 │   ├── faults.yaml          # arıza aileleri, hedefler, şiddet aralıkları
-│   ├── campaign/*.yaml      # veri kümesi üretim reçeteleri (small / full)
+│   ├── campaign/*.yaml      # veri kümesi üretim reçeteleri (full / small / smoke)
 │   └── splits.yaml          # OOD bölme protokolleri (E1–E5)
 ├── sim/                     # NASA Trick simülasyonu
 │   ├── S_define             # sim object'ler + job sıralaması
@@ -107,7 +107,7 @@ satood/
 │   │   └── telemetry/       # TelemetryBus, channels_gen.hh (ÜRETİLMİŞ)
 │   ├── RUN_nominal/input.py # elle deneme koşusu
 │   ├── RUN_campaign/input.py# params.json okuyan genel giriş dosyası
-│   └── Modified_data/       # DR (data recording) yapılandırmaları
+│   └── Modified_data/       # DR (data recording) yapılandırmaları; campaign_params.py: params.json → Trick
 ├── tests/cpp/               # GoogleTest — modeller Trick'siz test edilir (CMake)
 ├── python/satood/           # Python paketi
 │   ├── schema_gen.py        # ÜRETİLMİŞ (channels.yaml'dan)
@@ -285,8 +285,12 @@ Her satır için `tests/cpp/test_coupling_*.cc` veya Trick seviyesinde bir senar
   (host bağlaşım testleri, web sürümü). `make run-nominal` her koşuda Trick telemetrisini bu zamanlayıcıyla
   50 kanalda karşılaştırır; ikisi bit-aynıdır ([INTEGRATION](notes/INTEGRATION.md)). Veri kümesi yalnız Trick
   ile üretilir.
-- **Monte Carlo:** Trick MC yerine kendi kampanya koşucumuz (ADR-003): her koşu bağımsız süreç,
+- **Monte Carlo:** Trick MC yerine kendi kampanya koşucumuz (ADR-003, T22): her koşu bağımsız süreç,
   `run_xxxxx/` dizini, tamamlanma işareti ile **kaldığı yerden devam** (laptop kapanmalarına dayanıklı).
+  Koşunun bütün parametreleri tek dosyadan gelir (`params.json`): Trick'e `sim/Modified_data/campaign_params.py`,
+  Trick'siz zamanlayıcıya `satood_run --params` uygular; `make run-campaign` ikisini bit düzeyinde karşılaştırır.
+- **Başlangıç durumu:** her koşu, arızasız 15 yörüngelik bir ön koşunun bıraktığı durumdan başlar (ADR-011):
+  periyodik ısıl / güç rejimi, rastgele yörünge fazı. Ayrıntı: [CAMPAIGN](notes/CAMPAIGN.md).
 
 ---
 
@@ -365,11 +369,14 @@ data/satood-v1.0/
 └── index.parquet            # run_id, nominal/faulty, family, target, severity, β, süre, ...
 ```
 
-- Koşu süresi: 2 yörünge ≈ 11 400 s (ilk 600 s ısınma/yerleşme, etiketsiz ve değerlendirme dışı).
-- **v1.0 hedef boyut:** ~300 nominal + ~12 aile × ~200 arızalı ≈ 2 700 koşu (~4,3 GB Parquet; ölçülen
-  ~1,6 MB/koşu, T23 — docs/notes/DATA_PIPELINE.md).
+- Koşu süresi: 2 yörünge ≈ 11 400 s (ilk 600 s ısınma/yerleşme, etiketsiz ve değerlendirme dışı). Koşu soğuk
+  başlamaz: `params.json: initial` bir ön koşunun son durumudur (ADR-011).
+- **v1.0 boyutu** (`configs/campaign/full.yaml`): standart rejim 300 nominal + 12 aile × 200 arızalı = 2 700 koşu
+  (E1–E4), kaymış rejim (E5 testi: \|β\| 50°–70°, yoğun takvim) 60 + 12 × 20 = 300 koşu; toplam **3 000 koşu,
+  ~4,7 GB Parquet** (ölçülen ~1,6 MB/koşu). Kaymış rejimin sayıları öneri, T32 / T54 ile kesinleşir.
   **small** reçetesi (~%10) geliştirme için; tam sürüm üretimi disk planı ile (bkz. risk R4): ham CSV koşu başına
-  10–13 MB olduğu için T22 partiler hâlinde koşturur, dönüştürür ve hamı siler.
+  10–13 MB olduğu için koşucu partiler hâlinde koşturur, dönüştürür ve hamı siler (`make campaign … OUT=…`).
+  Üretim süresi bu makinede (12 çekirdek, Trick) ~40 dk; ayrıntı docs/notes/CAMPAIGN.md.
 - Ham koşu dizini (`raw/<run_id>/`, T22 → T23 sözleşmesi) ve dönüştürücünün denetimleri: docs/notes/DATA_PIPELINE.md.
 - Yayın: Zenodo (DOI) + dataset card (`docs/DATASET_CARD.md`, Faz 3).
 

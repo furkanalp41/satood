@@ -95,3 +95,30 @@ dedektör "az alarm" vermiş görünürdü).
   yüzlerce saat olacağı için küçülür; yetersiz kalırsa uç değer (POT) dışkestirimi ayrı iş.
 - Kalıcılık k ve yumuşatma penceresi eşikten önce sabitlenir; değişirlerse eşik yeniden ayarlanır (T47).
 
+## ADR-011 — Koşular arızasız bir ön koşunun bıraktığı durumdan başlar (T22)
+**Durum:** Kabul (Furkan, 2026-12-21); Büşra'nın onayı T22 PR incelemesinde (#22'de "karar birlikte verilmeli" diye
+açılmıştı)
+**Bağlam:** Modeller 20 °C ve SoC 0,80'den başlıyor; ısıl periyodik rejime ~10 yörüngede varılıyor (T19 bulgusu,
+INTEGRATION.md). İki yörüngelik koşu baştan sona geçiş rejimindeydi: iç düğümler tek yönde soğuyor (batarya 20 → 5 °C),
+SoC doluyordu. Arızalar yalnız t ≥ 1 200 s'de başladığı için bir dedektör "koşunun neresindeyiz"i sıcaklıktan okuyup
+arıza olasılığına bağlayabilirdi; ısıl arızaların imzası da bu eğilimin üstüne binerdi. Aynı nedenle tutulma her
+koşuda aynı saniyelere düşüyordu (yörünge fazı sabit).
+**Seçenekler:** (a) başlangıç sıcaklıklarını β'ya göre bir denge tablosundan vermek; (b) her koşudan önce ön koşu;
+(c) koşuyu uzatmak. (a) takvimi, fazı ve ısıtıcının çevrimdeki yerini tabloya sığdıramaz; (c) veri kümesini büyütür
+ama geçiş rejimini içinde bırakır.
+**Karar:** (b). Her koşudan önce aynı uydu, aynı yörünge ve aynı tür takvimle 15 yörüngelik **arızasız ön koşu**
+yapılır; ön koşu koşunun başladığı yörünge fazında biter ve son durumu `params.json: initial` olarak yazılır.
+Aktarılan: düğüm sıcaklıkları, SoC, teker hızları, gerçek yönelim ve hız, **uçuş yazılımı kestiricisinin yönelim ve
+gyro sapması kestirimi**. Yörünge fazı koşu başına rastgeledir; takvim yörünge öğlesine göre kurulur. Ön koşu
+Trick'siz zamanlayıcıyla, yayınlanan veri kümesinde Trick imajının içinde yapılır.
+**Sonuçlar:**
+- Koşu boyunca iç düğüm sıcaklıklarının kayması > 5 K'den < 0,3 K'e iniyor (batarya termostat çevrimiyle < 1 K);
+  tutulmanın koşu içindeki yeri düzgün dağılıyor. Maliyet koşu başına 1,6 s.
+- `params.json` koşuyu tek başına belirler: başlangıç durumu dosyadadır, koşuyu yeniden üretmek için ön koşu gerekmez.
+  Ön koşunun kendisi derleyiciye ve libm'e son bitte bağlıdır; imaj sabit olduğu için dosya da sabittir.
+- Kestirici durumu aktarılmazsa tutulmada başlayan arızasız koşu SAFE'e giriyor (güneş doğana kadar yönelim çözümü
+  yok; 300 s'lik gemideki yönelim limiti). Aktarılan durum listesi bu yüzden "ısınmadan uzun süren her şey"dir.
+- Coulomb sayacı gerçek SoC'den, veri tamponu boş başlar; birikmiş sayaç hatası veri kümesinde yoktur.
+- **Dengedeki nominal işletim T16–T21 ölçümlerinden farklı:** ısıtıcı görev oranı %7 değil %31–56 (standart rejim),
+  batarya termostat bandında çevrim yapıyor. Aile imzaları ve `sigma_ref` bu rejimde yeniden ölçülmeli (T30, T31).
+- Ayrıntı, ölçümler ve sağlık ölçüleri: docs/notes/CAMPAIGN.md §4.
