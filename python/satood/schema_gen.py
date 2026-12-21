@@ -11,6 +11,7 @@ CHANNEL_INDEX = {n: i for i, n in enumerate(CHANNEL_NAMES)}
 LABEL_COLUMNS = ['fault_active', 'fault_id', 'fault_family', 'fault_target', 'fault_severity']
 LABEL_DTYPES = {'fault_active': 'int8', 'fault_id': 'int16', 'fault_family': 'int16', 'fault_target': 'int16', 'fault_severity': 'float32'}
 
+FAULTS_VERSION = 0
 FAULT_FAMILIES = {'bias': 1, 'drift': 2, 'stuck': 3, 'noise': 4, 'scale': 5, 'intermittent': 6, 'solar_degradation': 7, 'battery_fade': 8, 'rw_friction': 9, 'heater_stuck_on': 10, 'payload_latchup': 11, 'coating_degradation': 12}
 FAULT_LAYERS = {'bias': 'sensor', 'drift': 'sensor', 'stuck': 'sensor', 'noise': 'sensor', 'scale': 'sensor', 'intermittent': 'sensor', 'solar_degradation': 'component', 'battery_fade': 'component', 'rw_friction': 'component', 'heater_stuck_on': 'component', 'payload_latchup': 'component', 'coating_degradation': 'component'}
 

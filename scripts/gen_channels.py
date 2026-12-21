@@ -206,6 +206,7 @@ def gen_python(ch: dict, fa: dict) -> str:
             f"LABEL_COLUMNS = {[lbl['name'] for lbl in ch['labels']]!r}",
             f"LABEL_DTYPES = { {lbl['name']: lbl['dtype'] for lbl in ch['labels']}!r}",
             "",
+            f"FAULTS_VERSION = {fa['version']}",
             f"FAULT_FAMILIES = {fams!r}",
             f"FAULT_LAYERS = { {f['name']: f['layer'] for f in fa['families']}!r}",
             "",

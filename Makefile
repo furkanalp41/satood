@@ -3,7 +3,7 @@ GHCR_IMAGE ?= ghcr.io/furkanalp41/satood-trick:25.1.1
 DOCKER_RUN  = docker run --rm -it -v $(CURDIR):/work -w /work $(IMAGE)
 DOCKER_EXEC = docker run --rm -v $(CURDIR):/work -w /work/sim $(IMAGE)
 
-.PHONY: pull push-image image shell sim run-nominal run-fault sim-clean test-cpp test-py lint codegen tasks prompts mock check claude plan web web-test web-serve
+.PHONY: pull push-image image shell sim run-nominal run-fault sim-clean test-cpp test-py lint codegen tasks prompts mock dataset-convert check claude plan web web-test web-serve
 
 pull:             ## Hazır Trick imajını GHCR'den çek (derlemeye gerek yok; gh'de read:packages yetkisi gerekir)
 	gh auth token | docker login ghcr.io -u "$$(gh api user --jq .login)" --password-stdin
@@ -75,6 +75,9 @@ plan:             ## bu haftaki görevlerim
 
 mock:             ## data/mock sahte veri kümesi
 	uv run python -m satood.mock --out data/mock --nominal 20 --faulty 60
+
+dataset-convert:  ## Ham koşular → veri kümesi: make dataset-convert RAW=raw OUT=data/satood-v1.0 VERSION=1.0 [JOBS=4]
+	uv run python -m satood.io.convert $(RAW) $(OUT) --version $(VERSION) --jobs $(or $(JOBS),1)
 
 web:              ## Simülatörü tarayıcı için derle (WebAssembly; em++ yoksa Docker emscripten/emsdk) + three.js'i indir
 	bash web/build.sh
