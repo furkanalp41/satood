@@ -19,6 +19,8 @@ sim/RUN_*/send_hs
 sim/RUN_*/varserver_log
 sim/RUN_*/run.log
 sim/RUN_*/MONTE_*
+sim/RUN_campaign/raw/
+/raw/
 # python
 .venv/
 __pycache__/

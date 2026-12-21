@@ -2,8 +2,10 @@
 # code sırası = FaultFamily enum değeri (0 = NONE ayrılmış). Ekleme yalnız SONA.
 version: 0
 families:
-  - {code: 1,  name: bias,                layer: sensor,    profile: step,         severity: [1.0, 8.0],   unit: sigma}
-  - {code: 2,  name: drift,               layer: sensor,    profile: ramp,         severity: [0.5, 4.0],   unit: sigma_per_600s}
+  # Kampanya örneklemesi (T22, docs/notes/CAMPAIGN.md): `severity` aralığı |s| içindir; `signed: true` ailelerde işaret
+  # yarı yarıya ±. `sampling: log` aralığı log-düzgün örnekler (çarpan birimli aile), yoksa düzgün.
+  - {code: 1,  name: bias,                layer: sensor,    profile: step,         severity: [1.0, 8.0],   unit: sigma, signed: true}
+  - {code: 2,  name: drift,               layer: sensor,    profile: ramp,         severity: [0.5, 4.0],   unit: sigma_per_600s, signed: true}
   - {code: 3,  name: stuck,               layer: sensor,    profile: freeze,       duration_s: [300, 3000]}
   - {code: 4,  name: noise,               layer: sensor,    profile: additive,     severity: [1.0, 6.0],   unit: sigma}
   - {code: 5,  name: scale,               layer: sensor,    profile: gain,         severity: [0.05, 0.40], unit: fraction, signed: true}
@@ -17,7 +19,7 @@ families:
   # rw_friction: x5 ... x50 (T21a, 2026-11-20). x2 ... x10 neredeyse iz bırakmıyordu (motor akımı < 0,7 sigma);
   # x100'de Z tekerinde yönelim kaybı SAFE'e götürüyor. Ölçümler: docs/notes/FAULT_SIGNATURES.md.
   - {code: 9,  name: rw_friction,         layer: component, profile: [step, ramp], severity: [5.0, 50.0],  unit: multiplier,
-     targets: [rw1, rw2, rw3]}
+     sampling: log, targets: [rw1, rw2, rw3]}
   - {code: 10, name: heater_stuck_on,     layer: component, profile: step,         duration_s: [1800, 8000], targets: [batt_heater]}
   - {code: 11, name: payload_latchup,     layer: component, profile: step,         severity: [0.3, 1.5],   unit: A, targets: [payload]}
   - {code: 12, name: coating_degradation, layer: component, profile: ramp,         severity: [0.10, 0.50], unit: fraction,
@@ -39,3 +41,4 @@ timing:
   warmup_s: 600
   onset_s: [1200, -3000]     # negatif = koşu sonundan geriye
   run_duration_s: 11400      # ~2 yörünge @ 500 km
+  ramp_s: [300, 3000]        # rampa profilli bileşen arızasında (FP_RAMP) tam şiddete çıkış süresi, p[0]

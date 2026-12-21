@@ -79,6 +79,10 @@ güncellendi (200 → 400 σ_ref; "bias ≈ 4 nominal std" niyeti korunuyor).
 
 ## Bulgular ve açık konular
 
+> **Güncelleme (T22, 2026-12-21):** aşağıdaki ilk üç madde kapandı. Kampanya koşuları arızasız bir ön koşunun
+> bıraktığı durumdan başlıyor (seçenek (b), ADR-011) ve `params.json` hem Trick'i hem `satood_run`'ı besliyor
+> ([CAMPAIGN](CAMPAIGN.md)). `RUN_nominal` ve `RUN_fault` eski hâliyle (soğuk başlangıç, model varsayılanları) duruyor.
+
 - **2 yörüngelik koşu ısıl geçiş rejiminde (T22/T30 için önemli).** Düğümler 20 °C'den başlıyor ve periyodik
   dengeye ~15 yörüngede varıyor (THERMAL_MODEL). 11 400 s'lik bir koşu boyunca bütün iç sıcaklıklar tek yönde
   soğuyor (batarya 20 → 5 °C, ısıtıcı ancak koşunun sonuna doğru devreye giriyor). Her koşu aynı eğriyi taşırsa

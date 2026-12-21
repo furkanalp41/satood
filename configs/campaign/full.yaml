@@ -1,0 +1,20 @@
+# SatOOD v1.0 veri kümesi reçetesi (T22 üreteci, T30 üretimi). Alanlar ve örnekleme: docs/notes/CAMPAIGN.md.
+# Arıza aileleri, şiddet aralıkları, hedefler ve zamanlama configs/faults.yaml'dan gelir (tek kaynak).
+name: full
+seed: 27010000            # i. koşunun simülatör tohumu = seed + i
+duration_s: 11400         # ~2 yörünge; ilk 600 s ısınma (değerlendirme dışı)
+preroll_orbits: 15        # her koşudan önce arızasız ön koşu: koşu periyodik ısıl / güç rejiminde başlar (ADR-011)
+epoch: [2027, 1, 1, 0, 0, 0]   # sabit: β yalnız LTAN ile taranır, güneş akısı değişmez (#52)
+orbit: {altitude_m: 500000.0, inclination_deg: 97.4}
+
+schedules:                # yörünge başına pencere sayısı ve süresi (s)
+  standard: {imaging_per_orbit: 1, imaging_s: 300, passes_per_orbit: 1, pass_s: 600}
+  dense:    {imaging_per_orbit: 2, imaging_s: 300, passes_per_orbit: 2, pass_s: 600}
+
+regimes:                  # splits.yaml E5 ile aynı aralıklar
+  standard: {beta_abs_deg: [0, 30],  schedule: standard}
+  shifted:  {beta_abs_deg: [50, 70], schedule: dense}
+
+blocks:                   # 300 + 12·200 = 2 700 (E1–E4), 60 + 12·20 = 300 (E5 testi) → 3 000 koşu
+  - {regime: standard, nominal: 300, faulty_per_family: 200}
+  - {regime: shifted,  nominal: 60,  faulty_per_family: 20}

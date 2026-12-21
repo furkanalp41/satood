@@ -31,8 +31,17 @@ Makine-okunur karşılığı: [`configs/faults.yaml`](../configs/faults.yaml), [
 ### Zamanlama
 
 - `t_onset ~ U(1200 s, T_run − 3000 s)` → her olayın sonrasında ≥ 3000 s gözlem.
-- Kalıcı (varsayılan) veya geçici (`t_end` < koşu sonu; S3/S6 için).
+- Kalıcı (varsayılan) veya geçici: v1 kampanyasında `stuck` (S3) ve `heater_stuck_on` (C4) sürelidir, `intermittent`
+  (S6) kalıcıdır.
 - v1'de koşu başına **tek arıza**; çoklu arıza (ortak-sebep) v2 esnek hedef.
+
+### Kampanyada örnekleme (T22)
+
+Şiddet aralıkları \|s\| içindir. `bias`, `drift` ve `scale` işaretlidir (yarı yarıya ±); `rw_friction` çarpanı
+log-düzgün, diğer şiddetler düzgün örneklenir ve aile içinde tabakalıdır (E3'ün uç dilimleri boş kalmaz). Sensör
+ailelerinde hedef önce grup (ADCS / EPS / ısıl), sonra kanal olarak eşit paylaşılır (E4). `stuck` ve
+`heater_stuck_on` şiddet taşımaz; E3 bu ikisini kapsamaz. Her koşu arızasız bir ön koşunun bıraktığı durumdan ve
+rastgele bir yörünge fazından başlar (ADR-011). Ayrıntı: [notes/CAMPAIGN.md](notes/CAMPAIGN.md) §3–§4.
 
 ## 2. Hedef kümeleri
 

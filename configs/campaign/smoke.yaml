@@ -1,0 +1,17 @@
+# Duman reçetesi: `make run-campaign` (Trick ↔ Trick'siz zamanlayıcı karşılaştırması) ve hızlı denemeler.
+# Her aileden bir arıza + iki rejimden birer arızasız koşu; kısa ön koşu (dengeye varmaz, yolu sınar).
+name: smoke
+seed: 7010000
+duration_s: 5700
+preroll_orbits: 2
+epoch: [2027, 1, 1, 0, 0, 0]
+orbit: {altitude_m: 500000.0, inclination_deg: 97.4}
+schedules:
+  standard: {imaging_per_orbit: 1, imaging_s: 300, passes_per_orbit: 1, pass_s: 600}
+  dense:    {imaging_per_orbit: 2, imaging_s: 300, passes_per_orbit: 2, pass_s: 600}
+regimes:
+  standard: {beta_abs_deg: [0, 30],  schedule: standard}
+  shifted:  {beta_abs_deg: [50, 70], schedule: dense}
+blocks:
+  - {regime: standard, nominal: 1, faulty_per_family: 1}
+  - {regime: shifted,  nominal: 1, faulty_per_family: 0}

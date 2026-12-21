@@ -3,16 +3,24 @@
 //   satood_run [--seed N] [--duration S] [--out telemetry.csv] [--summary]
 //              [--fault FAMILY,TARGET,T_ONSET,T_END,SEVERITY[,PROFILE[,P0[,P1[,P2[,P3]]]]]]...
 //              [--labels] [--events events.json]
+//   satood_run --params params.json [--out telemetry.csv] [--labels] [--events events.json] [--summary]
+//   satood_run --params params.json --preroll initial.json
 //
-// Runs the default configuration (= sim/RUN_nominal/input.py: the models' defaults) and writes the 1 Hz
-// telemetry frame, one row per second from t = 0, in the column order of configs/channels.yaml with 16
-// significant digits (the precision of Trick's DRAscii). scripts/sim_smoke_check.py compares it with the
-// Trick log to prove that S_define and the Spacecraft scheduler run the same job table.
+// Without --params it runs the default configuration (= sim/RUN_nominal/input.py: the models' defaults) and
+// writes the 1 Hz telemetry frame, one row per second from t = 0, in the column order of
+// configs/channels.yaml with 16 significant digits (the precision of Trick's DRAscii).
+// scripts/sim_smoke_check.py compares it with the Trick log to prove that S_define and the Spacecraft
+// scheduler run the same job table.
 //
 // --fault adds a FaultSpec (repeatable, at most 8; ids 0, 1, ... in the order given). FAMILY and TARGET are
 // names from configs/faults.yaml and configs/channels.yaml or their numeric codes; T_END < 0 = until the end
 // of the run; PROFILE is step or ramp. --labels appends the five label columns to the CSV; --events writes
 // the event list. scripts/sim_fault_check.py compares such a run with the Trick run of sim/RUN_fault.
+//
+// --params runs a campaign run (T22): seed, duration, orbit, schedule, initial state and faults come from
+// params.json (run_params.hh), the file that sim/RUN_campaign/input.py applies to the Trick simulation.
+// --seed, --duration and --fault cannot be combined with it. --preroll runs the fault-free run that ends
+// where that campaign run starts and writes its final state (preroll.hh) instead of telemetry.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +28,8 @@
 #include <string>
 #include <vector>
 
+#include "preroll.hh"
+#include "run_params.hh"
 #include "system/include/Spacecraft.hh"
 #include "telemetry/include/channels_meta_gen.hh"
 
@@ -28,7 +38,9 @@ namespace {
 const char kUsage[] =
     "usage: satood_run [--seed N] [--duration S] [--out telemetry.csv] [--summary]\n"
     "                  [--fault FAMILY,TARGET,T_ONSET,T_END,SEVERITY[,PROFILE[,P0[,P1[,P2[,P3]]]]]]...\n"
-    "                  [--labels] [--events events.json]\n";
+    "                  [--labels] [--events events.json]\n"
+    "       satood_run --params params.json [--out telemetry.csv] [--labels] [--events events.json] [--summary]\n"
+    "       satood_run --params params.json --preroll initial.json\n";
 
 bool number(const std::string& text, double& value) {
     char* end = nullptr;
@@ -47,19 +59,10 @@ bool parse_fault(const std::string& arg, FaultSpec& spec) {
     }
     if (f.size() < 5 || f.size() > 10) return false;
     double v = 0.0;
-    spec.family = -1;
-    for (int k = 1; k < FF_COUNT; ++k)
-        if (f[0] == satood::kFaultFamilyMeta[k].name) spec.family = k;
+    spec.family = satood::fault_family_by_name(f[0]);
     if (spec.family < 0 && number(f[0], v)) spec.family = static_cast<int>(v);
     if (spec.family <= FF_NONE || spec.family >= FF_COUNT) return false;
-    spec.target = -1;
-    if (satood::kFaultFamilyMeta[spec.family].layer == satood::LAYER_SENSOR) {
-        for (int c = 0; c < CH_COUNT; ++c)
-            if (f[1] == satood::kChannelMeta[c].name) spec.target = c;
-    } else {
-        for (int c = satood::kComponentFirst; c < CT_END; ++c)
-            if (f[1] == satood::kComponentName[c - satood::kComponentFirst]) spec.target = c;
-    }
+    spec.target = satood::fault_target_by_name(spec.family, f[1]);
     if (spec.target < 0 && number(f[1], v)) spec.target = static_cast<int>(v);
     if (!number(f[2], spec.t_onset) || !number(f[3], spec.t_end) || !number(f[4], spec.severity)) return false;
     if (f.size() > 5) {
@@ -78,17 +81,23 @@ bool parse_fault(const std::string& arg, FaultSpec& spec) {
 int main(int argc, char** argv) {
     unsigned long long seed = 1;
     double duration = 11400.0;
-    std::string out, events;
-    bool summary = false, labels = false;
+    std::string out, events, params_path, preroll_path;
+    bool summary = false, labels = false, defaults_overridden = false;
     std::vector<FaultSpec> faults;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if (a == "--seed" && i + 1 < argc) seed = std::strtoull(argv[++i], nullptr, 10);
-        else if (a == "--duration" && i + 1 < argc) duration = std::strtod(argv[++i], nullptr);
-        else if (a == "--out" && i + 1 < argc) out = argv[++i];
+        if (a == "--seed" && i + 1 < argc) {
+            seed = std::strtoull(argv[++i], nullptr, 10);
+            defaults_overridden = true;
+        } else if (a == "--duration" && i + 1 < argc) {
+            duration = std::strtod(argv[++i], nullptr);
+            defaults_overridden = true;
+        } else if (a == "--out" && i + 1 < argc) out = argv[++i];
         else if (a == "--summary") summary = true;
         else if (a == "--labels") labels = true;
         else if (a == "--events" && i + 1 < argc) events = argv[++i];
+        else if (a == "--params" && i + 1 < argc) params_path = argv[++i];
+        else if (a == "--preroll" && i + 1 < argc) preroll_path = argv[++i];
         else if (a == "--fault" && i + 1 < argc) {
             FaultSpec spec;
             spec.id = static_cast<int>(faults.size());
@@ -100,6 +109,46 @@ int main(int argc, char** argv) {
         } else {
             std::fprintf(stderr, "%s", kUsage);
             return 2;
+        }
+    }
+
+    Spacecraft sc;
+    if (!params_path.empty()) {
+        // One parameter path: everything about the run comes from the file.
+        if (defaults_overridden || !faults.empty()) {
+            std::fprintf(stderr, "satood_run: --params cannot be combined with --seed, --duration or --fault\n");
+            return 2;
+        }
+        satood::json::Value params;
+        std::string error;
+        if (!satood::json::parse_file(params_path, params, error)) {
+            std::fprintf(stderr, "satood_run: %s\n", error.c_str());
+            return 2;
+        }
+        if (!preroll_path.empty()) {
+            if (!out.empty() || !events.empty() || labels || summary) {
+                std::fprintf(stderr, "satood_run: --preroll writes only the final state\n");
+                return 2;
+            }
+            return satood::run_preroll(params, preroll_path);
+        }
+        satood::RunParams run;
+        if (!satood::apply_run_params(params, satood::ParamsMode::Run, sc, run, error)) {
+            std::fprintf(stderr, "satood_run: %s\n", error.c_str());
+            return 2;
+        }
+        seed = run.seed;
+        duration = run.duration;
+    } else if (!preroll_path.empty()) {
+        std::fprintf(stderr, "satood_run: --preroll needs --params\n");
+        return 2;
+    } else {
+        sc.set_seed(seed);
+        for (const FaultSpec& spec : faults) {
+            if (sc.injector.add(spec) < 0) {
+                std::fprintf(stderr, "satood_run: at most %d faults per run\n", FAULT_MAX_SPECS);
+                return 2;
+            }
         }
     }
 
@@ -127,14 +176,6 @@ int main(int argc, char** argv) {
         std::fprintf(f, "\n");
     };
 
-    Spacecraft sc;
-    sc.set_seed(seed);
-    for (const FaultSpec& spec : faults) {
-        if (sc.injector.add(spec) < 0) {
-            std::fprintf(stderr, "satood_run: at most %d faults per run\n", FAULT_MAX_SPECS);
-            return 2;
-        }
-    }
     sc.injector.events_path = events;
     const auto start = std::chrono::steady_clock::now();
     sc.init();
