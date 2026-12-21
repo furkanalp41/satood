@@ -11,7 +11,7 @@ LIBRARY DEPENDENCIES: ((payload/src/Payload.cpp))
 #include "common/include/interfaces.hh"
 #include "common/include/rng.hh"
 
-enum { PAYLOAD_MAX_WINDOWS = 16 };
+enum { PAYLOAD_MAX_WINDOWS = 64 };  // 15-orbit pre-roll of a dense schedule: 2 windows per orbit (T22)
 enum PayloadState { PL_OFF = 0, PL_STANDBY = 1, PL_IMAGING = 2 };  // = pl.state channel
 
 class Payload {
