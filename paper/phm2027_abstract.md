@@ -19,7 +19,7 @@ Out-of-Distribution Fault Detection in Satellite Telemetry
 ## Authors
 
 - Furkan Alp Günay — TODO department, institution, e-mail
-- Büşra Mangaoğlu — Department of Computer Engineering, Süleyman Demirel University, Isparta, Türkiye — l2221032008@ogr.sdu.edu.tr
+- Büşra Mangaoğlu — Department of Computer Engineering, Süleyman Demirel University, Isparta, Türkiye — mangabusraa@gmail.com
 
 ## Abstract
 
